@@ -1,0 +1,22 @@
+# Web server for a home computer: caddy run --config Caddyfile
+# It listens on this computer only. A tunnel makes it public; see README.md.
+{
+	admin off
+	auto_https off
+}
+
+http://:8080 {
+	bind 127.0.0.1
+
+	# Only the files of the website. Packages, songs, scripts and the Git folder stay private.
+	@website path / /index.html /about.html /chart.html /css/* /js/* /fonts/* /data/library.json /data/charts/*.json /data/audio/*.mp3
+	handle @website {
+		root * {$SITE_ROOT:.}
+		encode zstd gzip
+		header Cache-Control no-cache
+		file_server
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
