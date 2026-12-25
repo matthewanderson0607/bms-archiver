@@ -10,9 +10,9 @@
 <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23808080' d='M1 2h4v12H1z'/%3E%3Cpath fill='%23808080' d='M6 2h4v12H6z'/%3E%3Cpath fill='%23808080' d='M11 2h4v12h-4z'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/google-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=e99e410a">
+<link rel="stylesheet" href="css/style.css?v=6ea33006">
 <script src="js/common.js?v=5e6f1126" defer></script>
-<script src="js/chart.js?v=99880d5e" defer></script>
+<script src="js/chart.js?v=09273af6" defer></script>
 </head>
 <body class="chart-page">
 <svg hidden>
@@ -31,34 +31,36 @@
     <p id="artist" class="row-sub"></p>
   </div>
   <b id="level" class="level" hidden></b>
+  <div id="modes" class="segments" role="group" aria-label="View" hidden>
+    <button type="button" value="chart">Chart</button>
+    <button type="button" value="live">Live</button>
+  </div>
 </header>
 <main>
   <p id="sample" class="notice" hidden>Sample data. This song and its chart are made up.</p>
   <p id="status" role="status">Loading chart…</p>
   <div id="viewer" hidden>
     <dl id="facts"></dl>
-    <div id="modes" class="segments" role="group" aria-label="View">
-      <button type="button" value="chart">Chart</button>
-      <button type="button" value="live">Live</button>
-    </div>
     <canvas id="density" class="stage"></canvas>
     <div id="chart" class="stage" tabindex="0" role="group" aria-label="Whole chart. Read each column from the bottom up, then go to the next column on the right."></div>
     <div id="live" hidden>
-      <div class="now">
-        <div>
+      <p id="trouble" role="status" hidden>The music could not be loaded. The chart plays without it.</p>
+      <canvas id="field" class="stage" role="img" aria-label="Falling notes"></canvas>
+      <div class="dock">
+        <div id="wave">
+          <button id="sound" class="round" type="button" aria-label="Music" hidden></button>
+        </div>
+        <div class="now">
           <p id="now"></p>
           <p id="credit" hidden></p>
         </div>
-        <button id="sound" class="round" type="button" aria-label="Music" hidden></button>
-      </div>
-      <p id="trouble" role="status" hidden>The music could not be loaded. The chart plays without it.</p>
-      <canvas id="field" class="stage" role="img" aria-label="Falling notes"></canvas>
-      <div class="controls">
-        <button id="play" class="button primary" type="button"></button>
-        <div class="speed">
-          <button id="slower" class="round" type="button" aria-label="Slower notes"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
-          <p id="speed" role="status"></p>
-          <button id="faster" class="round" type="button" aria-label="Faster notes"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <div class="controls">
+          <button id="play" class="button primary" type="button"></button>
+          <div class="speed">
+            <button id="slower" class="round" type="button" aria-label="Slower notes"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+            <p id="speed" role="status"></p>
+            <button id="faster" class="round" type="button" aria-label="Faster notes"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          </div>
         </div>
       </div>
     </div>

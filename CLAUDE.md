@@ -69,8 +69,10 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
   in `js/chart.js`. Do not use those colors anywhere else.
 - "Chart" has one fixed layout and size: 36 beats per column, 26 px per beat, the lane and note
   sizes in `js/chart.js`. It does not adapt to the screen. Each column is its own canvas.
-- "Live" gives the notes as much room as it can: edge to edge on a phone, and the facts about
-  the chart are hidden.
+- "Live" gives the notes as much height as it can. Title and facts are hidden there, and the
+  position bar, music credit and buttons sit at the bottom. On a phone, the drawing area of both
+  views goes edge to edge.
+- The density bar is a wave: the more notes in a stretch of time, the taller its bar.
 - "Live" starts only after Play. Some songs have music, loaded at the first Play. The notes follow
   the clock of the music, and "Music: …" names the author.
 - Google Sans (SIL Open Font License) is served from `fonts/`; Japanese and Korean use system
