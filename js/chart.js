@@ -134,10 +134,10 @@ function clock(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function painter(canvas, width, height, scale) {
+function painter(canvas, width, height, scale, options) {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext("2d", options);
   g.scale(scale, scale);
   return g;
 }
@@ -174,14 +174,14 @@ function drawColumns(chart, lanes, frame) {
   const tallest = Math.max(...columns.map((c) => c.beats)) * COLUMN.beat;
   const height = COLUMN.top + tallest + COLUMN.foot;
   // Phones limit the size of a canvas and the memory of all of them, so only the
-  // columns near the screen are drawn.
+  // columns near the screen are drawn. More than about one on each side makes scrolling slow.
   const scale = Math.min(COLUMN.scale, 16000 / height);
   const watcher = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
       if (isIntersecting) drawColumn(chart, lanes, columns[target.dataset.column], painter(target, width, height, scale), tallest);
       else target.width = target.height = 0;
     }
-  }, { root: frame, rootMargin: "0px 800px" });
+  }, { root: frame, rootMargin: "0px 220px" });
   frame.replaceChildren(...columns.map((column, i) => {
     const canvas = element("canvas");
     canvas.width = canvas.height = 0;
@@ -254,7 +254,7 @@ function liveView(chart, lanes, audio) {
   let music = null, waiting = false;
   const byLane = lanes.map((_, i) => chart.notes.filter((n) => n.lane === i).map((n) => n.time));
   const holdsByLane = lanes.map((_, i) => chart.holds.filter((h) => h.lane === i));
-  let time = start, speed = 4, playing = false, dragging = false, live = false, before = 0;
+  let time = start, speed = 4, playing = false, dragging = false, live = false, before = 0, written = -1;
   const units = lanes.reduce((sum, lane) => sum + lane.width / 16, 0);
   document.body.style.setProperty("--units", units);
   let width = 0, height = 0, g, strip, x = [], w = [], left = 0, right = 0;
@@ -280,6 +280,10 @@ function liveView(chart, lanes, audio) {
       density.width = picture.width;
       density.height = picture.height;
     }
+    // Many frames a second: the wave is only drawn again when its line has moved a pixel.
+    const place = live ? Math.round(Math.max(0, time / end) * Math.max(density.width, density.height)) : -1;
+    if (strip.place === place) return;
+    strip.place = place;
     const s = strip.g;
     s.clearRect(0, 0, density.width, density.height);
     s.globalAlpha = live ? .4 : 1;
@@ -306,7 +310,7 @@ function liveView(chart, lanes, audio) {
     if (live) {
       width = field.clientWidth;
       height = field.clientHeight;
-      g = painter(field, width, height, Math.min(devicePixelRatio || 1, 2));
+      g = painter(field, width, height, Math.min(devicePixelRatio || 1, 2), { alpha: false });
       const unit = Math.min((width - 8) / units, 90);
       left = right = (width - units * unit) / 2;
       w = lanes.map((lane) => lane.width / 16 * unit);
@@ -318,7 +322,7 @@ function liveView(chart, lanes, audio) {
   function draw() {
     drawDensity();
     if (!live) return;
-    g.clearRect(0, 0, width, height);
+    box(g, 0, 0, width, height, COLORS.back);
     const line = height - 54, beat = SPEEDS[speed] * 38, now = chart.beatAt(time);
     const top = now + line / beat + .2, tall = Math.max(8, Math.min(14, height / 60));
     const y = (b) => line - (b - now) * beat;
@@ -374,6 +378,9 @@ function liveView(chart, lanes, audio) {
       label(g, (left + right) / 2, height * .3, String(passed), 34, "#fff", "center", true);
       g.globalAlpha = 1;
     }
+    // New text makes the browser lay out the page, so not in every frame.
+    if (playing && Math.abs(time - written) < .1) return;
+    written = time;
     $("now").textContent = `BPM ${chart.pointAt(time).bpm} · ${passed - after(chart.times, time - 1)} notes/s · ${clock(Math.min(time, last))} / ${clock(last)}`;
   }
 
