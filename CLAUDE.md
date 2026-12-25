@@ -44,7 +44,12 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
 
 ## Design
 
-- Depth comes from tone (page, card, control), with large corners and few lines or shadows.
+- Depth comes from tone (page, sheet, control), with large corners and few lines or shadows.
+- Songs are compact rows: title, artist and event, the level range, an arrow, then one-tap
+  download. The range covers the charts that match the filters.
+- The arrow opens the song in place, like a folder: every chart with its keys, name and level,
+  then "Official page" and the "Not available yet" and Google Drive notes.
+- Sorting by title, level or BPM; tapping the active one reverses it.
 - Search pill, a scrolling row of filter chips, and a filter sheet that rises from the bottom.
 - The red, white and blue key lanes are the site's own mark; blue is the accent color.
 - System fonts and inline icons only, so the site loads nothing from other servers.
