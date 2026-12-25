@@ -61,7 +61,8 @@ If it stops, run the same command again: finished archives are not extracted twi
 archive that was interrupted halfway, such as a large `.7z`, starts over.
 
 BPM ranges include BPM changes inside the chart. The number of keys comes from the lanes
-that have notes.
+that have notes. The difficulty (1 Beginner, 2 Normal, 3 Hyper, 4 Another, 5 Insane) is the
+`#DIFFICULTY` of the chart, or `chart_name` in a `.bmson` file.
 
 ## 3. Review
 
@@ -96,7 +97,11 @@ then scan again:
 ```
 
 Song fields are `title`, `subtitle`, `artist` and `genre`. Chart fields also include `keys`,
-`level`, `bpmMin` and `bpmMax`.
+`level`, `difficulty`, `bpmMin` and `bpmMax`.
+
+The website colors a chart by the difficulty written in its name, such as `[ANOTHER]`, then by
+`difficulty`. With neither, its level stays gray, so most `missing` `difficulty` rows need no
+correction.
 
 To find a song ID by title: `grep -i "title" data/library.json | cut -c1-30`.
 

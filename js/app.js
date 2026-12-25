@@ -3,6 +3,7 @@
 const PAGE_SIZE = 50;
 // Google Drive cannot scan files over 100 MB for viruses and asks before downloading them.
 const DRIVE_CONFIRM_BYTES = 100e6;
+const DIFFICULTIES = ["beginner", "normal", "hyper", "another", "insane"];
 const FIELDS = ["q", "event", "keys", "bpmMin", "bpmMax", "levelMin", "levelMax"];
 const $ = (id) => document.getElementById(id);
 let songs = [];
@@ -103,13 +104,6 @@ function drawSorts() {
   }
 }
 
-function lanePattern(keys) {
-  const side = { 5: "wbwbw", 7: "wbwbwbw" };
-  if (side[keys]) return "s" + side[keys];
-  if (side[keys / 2]) return "s" + side[keys / 2] + "-" + side[keys / 2] + "s";
-  return keys === 9 ? "wbwbwbwbw" : "";
-}
-
 // The part of a chart's name that sets it apart from the song, such as "[ANOTHER]".
 function chartName(chart, song) {
   const title = titleOf(song);
@@ -121,28 +115,46 @@ function chartName(chart, song) {
   return parts.join(" ");
 }
 
-// Every line of an opened song has the same shape: a square mark, a name and a small note.
-function line(tag, className, mark, name, note) {
-  const node = element(tag, `line ${className}`);
-  const square = element("span", "mark");
-  square.append(mark);
-  const text = element("span", "line-text");
-  text.append(name);
-  if (note) text.append(element("small", "", note));
-  node.append(square, text);
-  return node;
+// The name written on the chart decides, because people see it; otherwise #DIFFICULTY does.
+function difficultyOf(chart, song, name) {
+  const words = song.title ? name.toLowerCase().match(/[a-z]+/g) || [] : [];
+  const named = DIFFICULTIES.filter((d) => words.includes(d) || (d === "insane" && words.includes("insanity")));
+  return named.length === 1 ? named[0] : DIFFICULTIES[chart.difficulty - 1] || "";
 }
 
-function chartLine(chart, song) {
-  const level = element("b", "", String(chart.level ?? "?"));
+function chartItem(chart, song) {
+  const full = chartName(chart, song);
+  const difficulty = difficultyOf(chart, song, full);
+  const name = full.replace(/^\[([^[\]]+)\]$/, "$1") || difficulty.toUpperCase() || "Chart";
+  const level = element("b", `level ${difficulty}`, String(chart.level ?? "?"));
   level.prepend(element("span", "hidden", "Level "));
-  const keys = chart.keys === null ? "Unknown keys" : `${chart.keys} keys`;
-  const name = chartName(chart, song);
-  const node = line("div", "", level, name ? original("span", "", name) : element("span", "", keys), name && keys);
-  const lanes = element("span", "lanes");
-  lanes.setAttribute("aria-hidden", "true");
-  for (const lane of lanePattern(chart.keys)) lanes.append(element("i", lane === "-" ? "gap" : lane));
-  node.append(lanes);
+  const item = element("li");
+  item.append(original("span", "", name), level);
+  return item;
+}
+
+// Charts with the same number of keys share a box with a heading.
+function keyGroups(song) {
+  const groups = new Map();
+  const charts = [...song.charts]
+    .sort((a, b) => (a.keys ?? 999) - (b.keys ?? 999) || (a.level ?? 1e9) - (b.level ?? 1e9));
+  for (const chart of charts) groups.set(chart.keys, [...(groups.get(chart.keys) || []), chart]);
+  return [...groups].map(([keys, list]) => {
+    const group = element("section", "group");
+    const heading = element("h3", "", keys === null ? "Unknown keys" : `${keys} Keys`);
+    heading.append(element("small", "", `${list.length} ${list.length === 1 ? "chart" : "charts"}`));
+    const items = element("ul");
+    items.append(...list.map((chart) => chartItem(chart, song)));
+    group.append(heading, items);
+    return group;
+  });
+}
+
+function linkLine(tag, className, symbol, name, note) {
+  const node = element(tag, `line ${className}`);
+  const text = element("span", "", name);
+  if (note) text.append(element("small", "", note));
+  node.append(icon(symbol), text);
   return node;
 }
 
@@ -174,21 +186,21 @@ function linkLines(song, name) {
     if (source.drive && !(song.size < DRIVE_CONFIRM_BYTES)) {
       notes.push("Google Drive may ask you to confirm before downloading.");
     }
-    const link = line("a", "download", icon("download"), "Download", notes.join(" · "));
+    const link = linkLine("a", "download", "download", "Download", notes.join(" · "));
     link.href = source.url;
     link.rel = "noreferrer";
     link.setAttribute("aria-label", [`Download ${name}`, ...notes].join(", "));
     lines.push(link);
   }
   if (official) {
-    const link = line("a", "", icon("open"), "Official page", "");
+    const link = linkLine("a", "", "open", "Official page", "");
     link.href = official;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.setAttribute("aria-label", `Official page for ${name}, opens in a new tab`);
     lines.push(link);
   }
-  if (!lines.length) lines.push(line("div", "none", icon("download"), "Not available yet", ""));
+  if (!lines.length) lines.push(linkLine("div", "none", "download", "Not available yet", ""));
   return lines;
 }
 
@@ -206,18 +218,9 @@ function songDetails(song, name) {
   if (song.bpmMin !== null) facts.push(element("span", "", `${formatRange(song.bpmMin, song.bpmMax)} BPM`));
   const heading = element("p", "facts");
   heading.append(...facts);
-  const charts = [...song.charts]
-    .sort((a, b) => (a.keys ?? 999) - (b.keys ?? 999) || (a.level ?? 1e9) - (b.level ?? 1e9))
-    .map((chart) => chartLine(chart, song));
-  const list = element("ul", "lines");
-  for (const node of [...charts, ...linkLines(song, name)]) {
-    const item = element("li");
-    item.append(node);
-    list.append(item);
-  }
   const details = element("div", "details");
   if (facts.length) details.append(heading);
-  details.append(list);
+  details.append(...keyGroups(song), ...linkLines(song, name));
   return details;
 }
 
@@ -293,7 +296,7 @@ function drawChips() {
 
 function drawKeyChips(keys) {
   $("quick-keys").append(...keys.map((key) => {
-    const chip = element("button", "chip", `${key} keys`);
+    const chip = element("button", "chip", `${key} Keys`);
     chip.type = "button";
     chip.value = key;
     chip.addEventListener("click", () => {
@@ -351,7 +354,7 @@ async function start() {
   fillSelect($("event"), [...new Set(songs.flatMap((s) => s.events))].sort(), (event) => event);
   const keys = [...new Set(songs.flatMap((s) => s.charts.map((c) => c.keys)))]
     .filter((key) => key !== null).sort((a, b) => a - b);
-  fillSelect($("keys"), keys, (key) => `${key} keys`);
+  fillSelect($("keys"), keys, (key) => `${key} Keys`);
   drawKeyChips(keys);
 
   const query = new URLSearchParams(location.search);

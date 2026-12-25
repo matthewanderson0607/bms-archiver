@@ -30,10 +30,11 @@ import upload
 from bms_parser import decode_bytes, parse_chart
 
 
-def bms(title="テスト曲", artist="作者", genre="TEST", bpm="150", level="7", notes="#00111:01\n#00118:01",
-        extra="", encoding="cp932"):
+def bms(title="テスト曲", artist="作者", genre="TEST", bpm="150", level="7", difficulty="3",
+        notes="#00111:01\n#00118:01", extra="", encoding="cp932"):
     head = [f"#{k} {v}" for k, v in (("TITLE", title), ("ARTIST", artist), ("GENRE", genre),
-                                     ("BPM", bpm), ("PLAYLEVEL", level)) if v is not None]
+                                     ("BPM", bpm), ("PLAYLEVEL", level),
+                                     ("DIFFICULTY", difficulty)) if v is not None]
     return "\r\n".join(head + [extra, notes, ""]).encode(encoding)
 
 
@@ -59,7 +60,8 @@ class ParserTest(unittest.TestCase):
     def test_basic_shift_jis(self):
         chart, issues = parse_chart(bms(extra="#SUBTITLE [ソ能表]"), ".bme")
         self.assertEqual(chart, {"title": "テスト曲", "subtitle": "[ソ能表]", "artist": "作者",
-                                 "genre": "TEST", "bpmMin": 150, "bpmMax": 150, "keys": 7, "level": 7})
+                                 "genre": "TEST", "bpmMin": 150, "bpmMax": 150, "keys": 7, "level": 7,
+                                 "difficulty": 3})
         self.assertEqual(issues, [])
 
     def test_encodings(self):
@@ -102,6 +104,14 @@ class ParserTest(unittest.TestCase):
         self.assertLessEqual({("missing", "title"), ("missing", "genre"), ("invalid", "bpm"),
                               ("missing", "keys"), ("invalid", "level")}, self.codes(issues))
 
+    def test_difficulty(self):
+        for text, value, code in (("1", 1, None), ("5", 5, None), ("0", None, "invalid"),
+                                  ("6", None, "invalid"), ("2.5", None, "invalid"),
+                                  ("HYPER", None, "invalid"), (None, None, "missing")):
+            chart, issues = parse_chart(bms(difficulty=text), ".bms")
+            self.assertEqual(chart["difficulty"], value, text)
+            self.assertEqual(self.codes(issues), {(code, "difficulty")} if code else set(), text)
+
     def test_random_header(self):
         extra = "#RANDOM 2\n#IF 1\n#TITLE Hidden\n#GENRE Hidden\n#ENDIF"
         chart, _ = parse_chart(bms(genre=None, extra=extra), ".bms")
@@ -109,10 +119,11 @@ class ParserTest(unittest.TestCase):
 
     def test_bmson(self):
         root = {"info": {"title": "曲", "artist": "a", "genre": "g", "level": 5, "init_bpm": 120,
-                         "mode_hint": "beat-14k"}, "bpm_events": [{"y": 960, "bpm": 240}]}
+                         "mode_hint": "beat-14k", "chart_name": "Another"}, "bpm_events": [{"y": 960, "bpm": 240}]}
         chart, issues = parse_chart(json.dumps(root).encode(), ".bmson")
         self.assertEqual((chart["title"], chart["keys"], chart["bpmMin"], chart["bpmMax"]),
                          ("曲", 14, 120, 240))
+        self.assertEqual(chart["difficulty"], 4)
         self.assertEqual(issues, [])
         for bad in (b"{", b"[]", b'{"info": 1}', b"\xff"):
             self.assertEqual(parse_chart(bad, ".bmson")[1][0][0], "unreadable")
