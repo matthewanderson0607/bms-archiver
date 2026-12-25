@@ -74,6 +74,7 @@ Open `review.csv`. Missing or unclear values are left empty in the library, not 
 | `encoding`, `check_text` | The text encoding is unclear |
 | `conflict` | Charts of one song disagree |
 | `unreadable` | The chart file is damaged |
+| `notes` | The notes cannot be shown, so the chart gets no page, or some objects were ignored |
 | `duplicate_removed` | Identical charts; listed once |
 | `possible_duplicate` | Shared charts, or the same title and artist; both kept |
 | `archive_error`, `extract_note` | An archive failed or had an odd file name or link |
@@ -125,6 +126,7 @@ These also go in `data/overrides.json`, next to any corrections:
 | `direct_url` | Original link that downloads the file itself; always preferred |
 | `official_url` | Page that presents the song; shown as "Official page" |
 | `mirror_ok` | `true` only if the author allows redistribution; makes the Drive copy public |
+| `chart_view` | `false` hides the chart pages of a song; `takedown.py` sets this |
 | `permission_note` | Where the permission comes from; public in the song list |
 
 Read the `permission` rows in `review.csv` before you decide. The scan reports sentences, for
@@ -167,10 +169,10 @@ Do not use `rclone link --unlink` to stop sharing. On Google Drive it does the o
 python3 tools/takedown.py SONG_ID --note "Removed at the author's request"
 ```
 
-This removes the Download button, both the original link and the Drive copy, and stops sharing
-the file. Later scans and uploads keep the decision. The private copy stays on Drive, and an
+This removes the Download button, both the original link and the Drive copy, deletes the notes
+used by the chart pages (`data/charts/SONG_ID.json`), and stops sharing the file. Later scans and uploads keep the decision. The private copy stays on Drive, and an
 "Official page" link stays. If the command reports a failure, the file may still be public:
-run it again. Then commit and push both data files, or the website will not change.
+run it again. Then commit and push the `data` folder, or the website will not change.
 
 ## 8. Check the website
 
@@ -178,8 +180,9 @@ run it again. Then commit and push both data files, or the website will not chan
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open <http://localhost:8000>, then commit `data/library.json` (and `data/overrides.json` if
-you made one). This publishes the song details, links, notes and Drive file IDs.
+Open <http://localhost:8000>, then commit `data/library.json` and `data/charts/` (and
+`data/overrides.json` if you made one). This publishes the song details, links, permission notes,
+Drive file IDs, and the notes of every chart.
 
 GitHub Pages is not enabled yet. The repository must be public first, so that visitors can
 open GitHub Issues for removal requests. Then choose **Settings > Pages > Deploy from a

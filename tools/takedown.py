@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Withdraw songs: remove their Download button and stop sharing their Drive files.
+"""Withdraw songs: remove their download and chart pages, and stop sharing their Drive files.
 
 The private copy stays on Drive. The decision is saved in data/overrides.json, so
 later scans and uploads keep it. Run the same command again if it fails.
@@ -29,14 +29,18 @@ def main(argv=None):
 
         for song_id in args.ids:
             fixes = overrides.setdefault(song_id, {})
-            fixes.update(direct_url=None, mirror_ok=False)
+            fixes.update(direct_url=None, mirror_ok=False, chart_view=False)
             if args.note:
                 fixes["permission_note"] = args.note
             lib.apply_links(songs[song_id], songs[song_id], fixes)
+            for chart in songs[song_id]["charts"]:
+                chart["notes"] = None
             index.get(song_id, {}).pop("shared", None)  # unknown until confirmed
         lib.save_overrides(args.overrides, overrides)
         lib.save_index(args.work, index)
         lib.save_library(args.library, library)
+        for song_id in args.ids:
+            lib.chart_file(args.library, song_id).unlink(missing_ok=True)
 
         sharing, failed = Sharing(args.remote), 0
         for song_id in args.ids:
@@ -54,7 +58,7 @@ def main(argv=None):
             index.setdefault(song_id, {})["shared"] = False
             lib.save_index(args.work, index)
             print(f"{label}: download removed and Drive file private")
-        print("Commit and push data/library.json and data/overrides.json to update the website.")
+        print("Commit and push the data folder to update the website.")
         if failed:
             print("Some files may still be public. Run the same command again.", file=sys.stderr)
         return 1 if failed else 0

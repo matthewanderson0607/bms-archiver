@@ -3,38 +3,11 @@
 const PAGE_SIZE = 50;
 // Google Drive cannot scan files over 100 MB for viruses and asks before downloading them.
 const DRIVE_CONFIRM_BYTES = 100e6;
-const DIFFICULTIES = ["beginner", "normal", "hyper", "another", "insane"];
 const FIELDS = ["q", "event", "keys", "bpmMin", "bpmMax", "levelMin", "levelMax"];
-const $ = (id) => document.getElementById(id);
 let songs = [];
 let matches = [];
 let shown = 0;
 let sort = { by: "title", down: false };
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-// Text in its original language. Kana and Hangul pick the matching font; otherwise
-// lang="" only stops the text being treated as English.
-function original(tag, className, text) {
-  const node = element(tag, className, text);
-  node.lang = /[\u3040-\u30ff]/.test(text) ? "ja" : /[\uac00-\ud7a3]/.test(text) ? "ko" : "";
-  return node;
-}
-
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", `#i-${name}`);
-  svg.setAttribute("class", "icon");
-  svg.setAttribute("aria-hidden", "true");
-  svg.append(use);
-  return svg;
-}
 
 const countSongs = (count) => `${count} ${count === 1 ? "song" : "songs"}`;
 
@@ -104,32 +77,20 @@ function drawSorts() {
   }
 }
 
-// The part of a chart's name that sets it apart from the song, such as "[ANOTHER]".
-function chartName(chart, song) {
-  const title = titleOf(song);
-  const parts = [];
-  if (chart.title && chart.title !== title) {
-    parts.push(chart.title.startsWith(title) ? chart.title.slice(title.length).trim() : chart.title);
-  }
-  if (chart.subtitle && chart.subtitle !== song.subtitle) parts.push(chart.subtitle);
-  return parts.join(" ");
-}
-
-// The name written on the chart decides, because people see it; otherwise #DIFFICULTY does.
-function difficultyOf(chart, song, name) {
-  const words = song.title ? name.toLowerCase().match(/[a-z]+/g) || [] : [];
-  const named = DIFFICULTIES.filter((d) => words.includes(d) || (d === "insane" && words.includes("insanity")));
-  return named.length === 1 ? named[0] : DIFFICULTIES[chart.difficulty - 1] || "";
-}
-
+// A chart whose notes were read opens its own page.
 function chartItem(chart, song) {
-  const full = chartName(chart, song);
-  const difficulty = difficultyOf(chart, song, full);
-  const name = full.replace(/^\[([^[\]]+)\]$/, "$1") || difficulty.toUpperCase() || "Chart";
-  const level = element("b", `level ${difficulty}`, String(chart.level ?? "?"));
-  level.prepend(element("span", "hidden", "Level "));
+  const { name, difficulty } = chartLabel(chart, song);
   const item = element("li");
-  item.append(original("span", "", name), level);
+  const row = element(chart.notes ? "a" : "div", "chart");
+  const text = original("span", "chart-name", name);
+  const level = element("b");
+  setLevel(level, chart, difficulty);
+  row.append(text, level);
+  if (chart.notes) {
+    text.append(icon("right"));
+    row.href = `chart.html?id=${encodeURIComponent(song.id)}&chart=${song.charts.indexOf(chart) + 1}`;
+  }
+  item.append(row);
   return item;
 }
 
@@ -204,13 +165,6 @@ function linkLines(song, name) {
   return lines;
 }
 
-const titleOf = (song) => song.title || (song.charts.find((c) => c.title) || {}).title || "Unknown title";
-
-function formatRange(low, high) {
-  if (low === null) return "?";
-  return low === high ? String(low) : `${low}–${high}`;
-}
-
 function songDetails(song, name) {
   const facts = [];
   if (song.subtitle) facts.push(original("span", "", song.subtitle));
@@ -241,6 +195,7 @@ function songItem({ song, low, high }) {
   text.append(original("span", song.title ? "row-title" : "row-title unknown", name), sub);
   row.append(text, icon("down"));
 
+  item.dataset.id = song.id;
   let details;
   row.addEventListener("click", () => {
     const open = row.getAttribute("aria-expanded") !== "true";
@@ -258,6 +213,22 @@ function showMore() {
   $("songs").append(...next.map(songItem));
   shown += next.length;
   $("more").hidden = shown >= matches.length;
+}
+
+// Leaving for a chart notes the place in the list, so that going back returns to it.
+function savePlace() {
+  const open = [...document.querySelectorAll("#songs > .open")].map((item) => item.dataset.id);
+  history.replaceState({ shown, open, top: scrollY }, "");
+}
+
+function restorePlace(place) {
+  while (shown < place.shown && shown < matches.length) showMore();
+  const open = new Set(place.open);
+  for (const item of $("songs").children) if (open.has(item.dataset.id)) item.firstChild.click();
+  history.scrollRestoration = "manual";
+  document.documentElement.classList.add("restoring"); // no opening animation
+  scrollTo(0, place.top);
+  savePlace(); // for the next time the visitor comes back
 }
 
 function clearFields(ids) {
@@ -391,7 +362,12 @@ async function start() {
   $("clear-filters").addEventListener("click", () => clearFields(FIELDS.slice(1)));
   $("clear-all").addEventListener("click", () => clearFields(FIELDS));
   $("more").addEventListener("click", showMore);
+  $("songs").addEventListener("click", (event) => {
+    if (event.target.closest("a.chart")) savePlace();
+  });
+  const place = history.state;
   update();
+  if (place && place.open) restorePlace(place);
 }
 
 start();

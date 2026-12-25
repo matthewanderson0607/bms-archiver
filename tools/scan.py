@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract event packages, read chart metadata and write data/library.json.
+"""Extract event packages, read the charts and write data/library.json and data/charts/.
 
 Each folder inside --packages is one event, named as it should appear on the
 website. Run the same command again to continue after an interruption.
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import library as lib
 from archives import UNSUPPORTED_EXTS, ArchiveError, extract, fix_name, is_archive
+from bms_notes import read_notes
 from bms_parser import CHART_EXTS, TEXT_FIELDS, parse_chart
 from permissions import find_statements, is_readme
 
@@ -122,7 +123,7 @@ class EventScan:
                 self.note(self.label(target), "no_charts", "no chart files found")
 
     def read(self, folder):
-        """Return (song, chart hashes, review notes) for one song folder."""
+        """Return (song, chart hashes, review notes, playable notes) for one song folder."""
         paths, notes = [], []
         for base, dirs, files in os.walk(folder):
             dirs[:] = sorted(d for d in dirs if d != "__MACOSX")
@@ -138,17 +139,23 @@ class EventScan:
                 elif is_readme(name):
                     notes += [("permission", "mirror_ok", text, str(path.relative_to(folder)))
                               for text in find_statements(path)]
-        charts, hashes = [], []
+        charts, hashes, playable = [], [], []
         for path in paths:
             data = path.read_bytes()
             hashes.append(hashlib.sha256(data).hexdigest())
             chart, issues = parse_chart(data, path.suffix)
             file = printable(path.relative_to(folder))
-            charts.append({"file": file, **chart})
+            if not any(code == "unreadable" for code, _, _ in issues):
+                data, more = read_notes(data, path.suffix, chart["keys"])
+                issues += more
+            else:
+                data = None
+            playable.append(data)
+            charts.append({"file": file, **chart, "notes": data and data["notes"]})
             notes += [(code, field, detail, file) for code, field, detail in issues]
         hashes = sorted(set(hashes))
         song_id = hashlib.sha256("\n".join(hashes).encode()).hexdigest()[:16]
-        return {"id": song_id, "charts": charts}, hashes, notes
+        return {"id": song_id, "charts": charts}, hashes, notes, playable
 
 
 def _strip_chart_name(title):
@@ -200,7 +207,7 @@ def _same_song_key(song):
                  for f in ("title", "artist"))
 
 
-def scan_event(event, library, index, overrides):
+def scan_event(event, library, index, overrides, library_path):
     """Merge one event into the library and index. Songs from other events are kept."""
     songs = {s["id"]: s for s in library["songs"]}
     previous = {i for i, s in songs.items() if event.name in s["events"]}
@@ -215,7 +222,7 @@ def scan_event(event, library, index, overrides):
     seen = {}
     for folder in event.find(event.folder):
         source = event.label(folder)
-        song, hashes, notes = event.read(folder)
+        song, hashes, notes, playable = event.read(folder)
         song_id = song["id"]
         if song_id in seen:
             event.note(source, "duplicate_removed", f"same charts as {seen[song_id]}", song=song_id)
@@ -227,6 +234,12 @@ def scan_event(event, library, index, overrides):
                 event.note(source, code, detail, field, song_id, file)
         for field, detail in summarise(song, fixes):
             event.note(source, "conflict", detail, field, song_id)
+
+        if fixes.get("chart_view") is False:  # withdrawn by the owner
+            playable = [None] * len(playable)
+            for chart in song["charts"]:
+                chart["notes"] = None
+        lib.save_chart_file(library_path, song, playable)
 
         old = songs.get(song_id)
         others = [e for e in old["events"] if e != event.name] if old else []
@@ -314,12 +327,13 @@ def main(argv=None):
         for folder in events:
             print(f"Scanning {folder.name}", flush=True)
             event = EventScan(folder.name, folder, args.work)
-            count = scan_event(event, library, index, overrides)
+            count = scan_event(event, library, index, overrides, args.library)
             review = [r for r in load_review(args.review) if r["event"] != folder.name]
             # Saved after each event, so an interruption loses little.
             save_review(args.review, review + event.rows)
             lib.save_index(args.work, index)
             lib.save_library(args.library, library)
+            lib.prune_chart_files(args.library, library)
             print(f"  {count} songs, {len(event.rows)} review rows", flush=True)
     print(f"Library: {len(library['songs'])} songs in {args.library}")
 
