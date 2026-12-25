@@ -11,15 +11,21 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
+import threading
 import unittest
 import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import archives
+import drive
+import permissions
 import scan
+import takedown
 import upload
 from bms_parser import decode_bytes, parse_chart
 
@@ -120,12 +126,12 @@ class ToolTest(unittest.TestCase):
         self.packages, self.work = self.root / "packages", self.root / "work"
         self.event = self.packages / "Event A"
         self.event.mkdir(parents=True)
-        self.common = ["--work", str(self.work), "--library", str(self.root / "library.json")]
+        self.common = ["--work", str(self.work), "--library", str(self.root / "library.json"),
+                       "--overrides", str(self.root / "overrides.json")]
 
     def scan(self, *extra):
         with contextlib.redirect_stdout(io.StringIO()):
-            scan.main(["--packages", str(self.packages), "--review", str(self.root / "review.csv"),
-                       "--overrides", str(self.root / "overrides.json"), *self.common, *extra])
+            scan.main(["--packages", str(self.packages), "--review", str(self.root / "review.csv"), *self.common, *extra])
         return self.songs()
 
     def songs(self):
@@ -138,9 +144,18 @@ class ToolTest(unittest.TestCase):
     def codes(self):
         return {row["code"] for row in self.review()}
 
-    def upload(self, *extra):
+    def override(self, song_id, **values):
+        path = self.root / "overrides.json"
+        overrides = json.loads(path.read_text()) if path.exists() else {}
+        overrides.setdefault(song_id, {}).update(values)
+        path.write_text(json.dumps(overrides))
+
+    def run_tool(self, tool, *args):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            return upload.main([*self.common, *extra])
+            return tool.main([*self.common, *args])
+
+    def upload(self, *extra):
+        return self.run_tool(upload, *extra)
 
 
 class ScanTest(ToolTest):
@@ -258,6 +273,93 @@ class ScanTest(ToolTest):
         self.assertEqual([s["title"] for s in self.scan()], ["七0", "七1", "七2"])
         self.assertFalse([p for p in (self.work / "extracted").rglob("*") if p.is_symlink()])
 
+    @unittest.skipUnless(shutil.which("7z"), "needs 7z")
+    def test_deep_folders_and_mixed_archives(self):
+        """package.7z > folders > tar.gz > folders > zip without an extension > folders > song"""
+        inner = self.root / "inner"
+        with zipfile.ZipFile(inner, "w") as out:
+            out.writestr("a/b/c/song/a.bms", bms(title="deep"))
+        middle = self.root / "middle.tar.gz"
+        with tarfile.open(middle, "w:gz") as out:
+            out.add(inner, "d/e/f/g/entry_01")
+        source = self.root / "src" / "1" / "2" / "3" / "4" / "5" / "6" / "7" / "8"
+        source.mkdir(parents=True)
+        shutil.move(middle, source / "middle.tar.gz")
+        (source / "other.gca").write_bytes(b"GCA")
+        loose = self.event / "x" / "y" / "z" / "w" / "v" / "u" / "t" / "loose"
+        loose.mkdir(parents=True)
+        (loose / "a.bms").write_bytes(bms(title="loose"))
+        # Stored, so the ZIP inside sits unchanged near the end of the 7z file.
+        subprocess.run(["7z", "a", "-mx0", str(self.event / "package.7z"), "1"],
+                       cwd=self.root / "src", check=True, stdout=subprocess.DEVNULL)
+        first = self.scan()
+        self.assertEqual([s["title"] for s in first], ["deep", "loose"])
+        self.assertEqual([r["code"] for r in self.review()], ["unknown_format"])
+        with mock.patch.object(scan, "extract", side_effect=AssertionError("extracted twice")):
+            self.assertEqual(self.scan(), first)
+
+    @unittest.skipUnless(shutil.which("7z"), "needs 7z")
+    def test_stored_zip_inside_7z_is_not_taken_for_a_zip(self):
+        with zipfile.ZipFile(self.root / "song.zip", "w") as out:
+            out.writestr("song/a.bms", bms())
+        subprocess.run(["7z", "a", "-mx0", str(self.event / "p.7z"), "song.zip"],
+                       cwd=self.root, check=True, stdout=subprocess.DEVNULL)
+        self.assertEqual(len(self.scan()), 1)
+        self.assertTrue(list((self.work / "extracted").rglob("song.zip.extracted")))
+
+    @unittest.skipUnless(shutil.which("7z"), "needs 7z")
+    def test_stops_when_a_package_cannot_fit(self):
+        (self.root / "a.bms").write_bytes(bms() * 100)
+        subprocess.run(["7z", "a", str(self.event / "p.7z"), "a.bms"], cwd=self.root, check=True,
+                       stdout=subprocess.DEVNULL)
+        with mock.patch.object(archives.shutil, "disk_usage", return_value=mock.Mock(free=1000)):
+            with self.assertRaisesRegex(SystemExit, "free space"):
+                self.scan()
+
+    def test_redistribution_statements_go_to_review(self):
+        song = self.event / "pack" / "song"
+        song.mkdir(parents=True)
+        (song / "a.bms").write_bytes(bms())
+        (song / "readme.txt").write_bytes("はじめに\n禁止事項\n・無断での再配布\n以上".encode("cp932"))
+        (self.event / "pack" / "README").write_text("You may redistribute this pack.")
+        found = self.scan()[0]
+        self.assertIs(found["mirror_ok"], False)
+        self.assertIsNone(found["permission_note"])
+        rows = {r["song_id"]: r for r in self.review()}
+        self.assertEqual({r["code"] for r in rows.values()}, {"permission"})
+        self.assertEqual(rows[found["id"]]["detail"], "禁止事項 / ・無断での再配布 / 以上")
+        self.assertIn("redistribute", rows[""]["detail"])
+        self.override(found["id"], mirror_ok=False)  # reviewed
+        self.scan()
+        self.assertEqual([r["song_id"] for r in self.review()], [""])
+
+    def test_statement_encodings(self):
+        path = self.root / "readme.txt"
+        for text, encoding in (("再配布は自由です", "cp932"), ("再配布は自由です", "utf-8-sig"),
+                               ("再配布は自由です", "utf-16"), ("재배포 금지", "cp949"),
+                               ("Do not reupload.", "ascii")):
+            path.write_bytes(text.encode(encoding))
+            self.assertEqual(permissions.find_statements(path), [text])
+        path.write_text("Try the MIRROR option!", "utf-8")
+        self.assertEqual(permissions.find_statements(path), [])
+
+    def test_owner_links_survive_scans(self):
+        (self.event / "song").mkdir()
+        (self.event / "song" / "a.bms").write_bytes(bms())
+        song = self.scan()[0]
+        self.assertEqual({k: song[k] for k in scan.lib.LINK_DEFAULTS}, scan.lib.LINK_DEFAULTS)
+        self.override(song["id"], official_url="https://example.com/a")
+        library = json.loads((self.root / "library.json").read_text())
+        library["songs"][0]["direct_url"] = "https://example.com/a.zip"  # edited by hand
+        (self.root / "library.json").write_text(json.dumps(library))
+        song = self.scan()[0]
+        self.assertEqual((song["direct_url"], song["official_url"]),
+                         ("https://example.com/a.zip", "https://example.com/a"))
+        for bad in ({"mirror_ok": "true"}, {"direct_url": "javascript:x"}, {"mirorr_ok": True}):
+            (self.root / "overrides.json").write_text(json.dumps({song["id"]: bad}))
+            with self.assertRaises(SystemExit):
+                self.scan()
+
     def test_split_archives_use_first_part(self):
         names = {"a.part1.rar": True, "a.part02.rar": False, "a.7z.001": True, "a.7z.002": False,
                  "a.r00": False, "a.zip": True}
@@ -271,12 +373,18 @@ drive = os.environ["FAKE_DRIVE"]
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 with open(drive + "/log", "a") as log:
     log.write(" ".join(sys.argv[1:]) + "\\n")
-path = os.path.join(drive, args[-1].split(":", 1)[1])
+path = os.path.join(drive, args[-1].split(":", 1)[-1])
 if args[0] == "copyto":
     if os.environ.get("FAKE_FAIL"):
         sys.exit("quota exceeded")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     shutil.copy(args[1], path)
+elif args[0] == "config":
+    print(json.dumps({"gdrive": {"type": "drive", "token": json.dumps({"access_token": "secret"})}}))
+elif args[0] in ("lsf", "mkdir"):
+    pass
+elif args[0] == "lsjson" and "--dirs-only" in sys.argv:
+    print(json.dumps([{"Name": "Other", "ID": "other"}, {"Name": "BMS", "ID": "folder"}]))
 elif args[0] == "lsjson":
     data = open(path, "rb").read()
     print(json.dumps({"ID": "id-" + hashlib.md5(path.encode()).hexdigest(), "Size": len(data),
@@ -284,6 +392,45 @@ elif args[0] == "lsjson":
 else:
     sys.exit("unexpected command")
 ''' % sys.executable
+
+
+class FakeDrive(BaseHTTPRequestHandler):
+    """The permission calls of the Drive API. server.shared maps file IDs to roles."""
+
+    def reply(self, code, body=None):
+        self.send_response(code)
+        self.end_headers()
+        if body is not None:
+            self.wfile.write(json.dumps(body).encode())
+
+    def handle_call(self):
+        parts = self.path.split("?")[0].strip("/").split("/")
+        file_id, state = parts[0], self.server
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        state.calls.append((self.command, file_id))
+        if self.headers["Authorization"] != "Bearer secret":
+            return self.reply(401, {})
+        if state.fail:
+            return self.reply(403, {"error": {"message": "denied"}})
+        if self.command == "GET":
+            found = [{"id": "owner", "type": "user", "role": "owner"}]
+            if file_id in state.shared:
+                found.append({"id": "anyoneWithLink", "type": "anyone", "role": state.shared[file_id]})
+            return self.reply(200, {"permissions": found})
+        if self.command == "POST":
+            sent = json.loads(body)
+            assert sent == {"type": "anyone", "role": "reader", "allowFileDiscovery": False}
+            state.shared[file_id] = "reader"
+            return self.reply(200, {})
+        assert parts[2] == "anyoneWithLink"
+        if file_id not in state.inherited:
+            state.shared.pop(file_id)
+        return self.reply(204)
+
+    do_GET = do_POST = do_DELETE = handle_call
+
+    def log_message(self, *args):
+        pass
 
 
 class UploadTest(ToolTest):
@@ -299,6 +446,14 @@ class UploadTest(ToolTest):
             "PATH": f"{binary}:{os.environ['PATH']}", "FAKE_DRIVE": str(self.drive)})
         environment.start()
         self.addCleanup(environment.stop)
+        self.api = HTTPServer(("127.0.0.1", 0), FakeDrive)
+        self.api.shared, self.api.inherited, self.api.calls, self.api.fail = {}, set(), [], False
+        threading.Thread(target=self.api.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(self.api.server_close)
+        self.addCleanup(self.api.shutdown)
+        address = mock.patch.object(drive, "API", f"http://127.0.0.1:{self.api.server_port}/")
+        address.start()
+        self.addCleanup(address.stop)
         for name in ("a", "b"):
             (self.event / name).mkdir()
             (self.event / name / "譜面.bms").write_bytes(bms(title=f"曲/{name}"))
@@ -310,13 +465,13 @@ class UploadTest(ToolTest):
 
     def test_upload_and_resume(self):
         self.assertEqual(self.upload("--limit", "1"), 0)
-        self.assertEqual([bool(s["drive"]) for s in self.songs()], [True, False])
+        self.assertEqual([bool(s["drive_file_id"]) for s in self.songs()], [True, False])
         self.assertEqual(self.upload(), 0)
         self.assertEqual(sum(line.startswith("copyto") for line in self.log()), 2)
         self.assertNotIn("link", {line.split()[0] for line in self.log()})
         stored = sorted((self.drive / "BMS").iterdir())
         self.assertEqual(len(stored), 2)
-        self.assertEqual({s["drive"]["size"] for s in self.songs()}, {p.stat().st_size for p in stored})
+        self.assertEqual({s["size"] for s in self.songs()}, {p.stat().st_size for p in stored})
         with zipfile.ZipFile(stored[0]) as content:
             self.assertEqual([n.split("/")[1] for n in content.namelist()], ["譜面.bms"])
         self.assertEqual(list((self.work / "zips").iterdir()), [])
@@ -327,7 +482,7 @@ class UploadTest(ToolTest):
         for name in ("FAKE_FAIL", "FAKE_MD5"):
             with mock.patch.dict(os.environ, {name: "1"}):
                 self.assertEqual(self.upload(), 1)
-            self.assertEqual([s["drive"] for s in self.songs()], [None, None])
+            self.assertEqual([s["drive_file_id"] for s in self.songs()], [None, None])
 
     def test_dry_run_and_redo(self):
         self.upload("--dry-run")
@@ -335,6 +490,58 @@ class UploadTest(ToolTest):
         self.upload()
         self.upload("--redo", self.songs()[0]["id"])
         self.assertEqual(sum(line.startswith("copyto") for line in self.log()), 3)
+
+    def test_only_allowed_files_are_shared(self):
+        allowed, private = self.songs()
+        self.override(allowed["id"], mirror_ok=True, permission_note="readme allows it")
+        self.assertEqual(self.upload(), 0)
+        allowed, private = self.songs()
+        self.assertEqual(self.api.shared, {allowed["drive_file_id"]: "reader"})
+        self.assertEqual((allowed["mirror_ok"], private["mirror_ok"]), (True, False))
+        self.api.calls.clear()
+        self.assertEqual(self.upload(), 0)
+        self.assertEqual(self.api.calls, [])  # nothing changed, nothing asked
+        self.override(private["id"], mirror_ok=True)  # allowed after the upload
+        self.override(allowed["id"], mirror_ok=False)
+        self.assertEqual(self.upload("--limit", "0"), 0)
+        self.assertEqual(self.api.shared, {private["drive_file_id"]: "reader"})
+        self.assertNotIn(("POST", "folder"), self.api.calls)
+
+    def test_public_folder_stops_the_upload(self):
+        self.api.shared["folder"] = "reader"
+        self.assertEqual(self.upload(), 1)
+        self.assertFalse((self.drive / "BMS").exists())
+        self.assertEqual(self.api.shared, {"folder": "reader"})
+
+    def test_takedown(self):
+        song = self.songs()[0]
+        self.override(song["id"], mirror_ok=True, direct_url="https://example.com/a.zip",
+                      official_url="https://example.com/a")
+        self.upload()
+        file_id = self.songs()[0]["drive_file_id"]
+        self.assertIn(file_id, self.api.shared)
+
+        self.api.fail = True  # Drive refuses: the button goes, and the failure is reported
+        self.assertEqual(self.run_tool(takedown, song["id"]), 1)
+        self.assertIs(self.songs()[0]["mirror_ok"], False)
+        self.assertIn(file_id, self.api.shared)
+        self.api.fail = False
+        self.assertEqual(self.run_tool(takedown, song["id"], "--note", "Removed on request"), 0)
+        self.assertEqual(self.api.shared, {})
+
+        self.scan()
+        self.assertEqual(self.upload(), 0)
+        song = self.songs()[0]
+        self.assertEqual((song["direct_url"], song["mirror_ok"], song["official_url"],
+                          song["permission_note"], song["drive_file_id"], self.api.shared),
+                         (None, False, "https://example.com/a", "Removed on request", file_id, {}))
+
+    def test_inherited_sharing_is_reported(self):
+        self.upload()
+        song = self.songs()[0]
+        self.api.shared[song["drive_file_id"]] = "reader"
+        self.api.inherited.add(song["drive_file_id"])
+        self.assertEqual(self.run_tool(takedown, song["id"]), 1)
 
 
 if __name__ == "__main__":

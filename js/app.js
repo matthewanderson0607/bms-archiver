@@ -1,6 +1,8 @@
 "use strict";
 
 const PAGE_SIZE = 50;
+// Google Drive cannot scan files over 100 MB for viruses and asks before downloading them.
+const DRIVE_CONFIRM_BYTES = 100e6;
 const FIELDS = ["q", "event", "keys", "bpmMin", "bpmMax", "levelMin", "levelMax"];
 const $ = (id) => document.getElementById(id);
 let songs = [];
@@ -76,16 +78,45 @@ function formatSize(bytes) {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${Math.max(0.1, bytes / 1e6).toFixed(1)} MB`;
 }
 
-function downloadControl(song, name) {
-  const id = song.drive && song.drive.fileId;
-  if (!id || !/^[\w-]+$/.test(id)) return element("p", "unavailable", "Not available yet");
-  const link = element("a", "download", "Download");
-  link.href = `https://drive.google.com/file/d/${id}/view`;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.append(element("small", "", formatSize(song.drive.size)));
-  link.setAttribute("aria-label", `Download ${name}, ${formatSize(song.drive.size)}, opens Google Drive`);
-  return link;
+function webAddress(value) {
+  return typeof value === "string" && /^https?:\/\//i.test(value) ? value : null;
+}
+
+// The original link comes first. Our Drive copy is only offered with permission.
+function downloadSource(song) {
+  const direct = webAddress(song.direct_url);
+  if (direct) return { url: direct, drive: false };
+  const id = song.drive_file_id;
+  if (song.mirror_ok !== true || !id || !/^[\w-]+$/.test(id)) return null;
+  return { url: `https://drive.google.com/uc?export=download&id=${id}`, drive: true };
+}
+
+function songActions(song, name) {
+  const actions = element("div", "actions");
+  const source = downloadSource(song);
+  const official = webAddress(song.official_url);
+  if (source) {
+    const link = element("a", "button download", "Download");
+    link.href = source.url;
+    link.rel = "noreferrer";
+    const size = source.drive && song.size ? formatSize(song.size) : "";
+    if (size) link.append(" ", element("small", "", size));
+    link.setAttribute("aria-label", `Download ${name}${size ? `, ${size}` : ""}`);
+    actions.append(link);
+  }
+  if (official) {
+    const link = element("a", "button", "Official page");
+    link.href = official;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", `Official page for ${name}, opens in a new tab`);
+    actions.append(link);
+  }
+  if (source && source.drive && !(song.size < DRIVE_CONFIRM_BYTES)) {
+    actions.append(element("p", "note", "Google Drive may ask you to confirm before downloading."));
+  }
+  if (!source && !official) actions.append(element("p", "note", "Not available yet"));
+  return actions;
 }
 
 function songItem(song) {
@@ -110,7 +141,7 @@ function songItem(song) {
   const modes = [...new Set(song.charts.map((c) => c.keys))].sort((a, b) => (a ?? 999) - (b ?? 999));
   for (const keys of modes) charts.append(chartGroup(keys, song.charts.filter((c) => c.keys === keys)));
   info.append(charts);
-  item.append(info, downloadControl(song, name));
+  item.append(info, songActions(song, name));
   return item;
 }
 

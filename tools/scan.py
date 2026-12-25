@@ -15,11 +15,13 @@ import unicodedata
 from pathlib import Path
 
 import library as lib
-from archives import ArchiveError, extract, fix_name, is_archive
+from archives import UNSUPPORTED_EXTS, ArchiveError, extract, fix_name, is_archive
 from bms_parser import CHART_EXTS, TEXT_FIELDS, parse_chart
+from permissions import find_statements, is_readme
 
 EXECUTABLES = {".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".vbs", ".ps1", ".js", ".jar",
                ".sh", ".dll", ".lnk", ".pif"}
+MAX_NESTING = 6
 REVIEW_COLUMNS = ["event", "source", "song_id", "file", "code", "field", "detail"]
 CHART_FIELDS = ("title", "subtitle", "artist", "genre", "bpmMin", "bpmMax", "keys", "level")
 
@@ -52,8 +54,14 @@ class EventScan:
                 return str(path.relative_to(base))
         return str(path)
 
-    def find(self, folder, extracted=False, depth=0):
-        """Yield song folders: the topmost folders that hold charts directly."""
+    def problems(self):
+        return sum(row["code"] != "permission" for row in self.rows)
+
+    def find(self, folder, extracted=False, nesting=0):
+        """Yield song folders: the topmost folders that hold charts directly.
+
+        Folders may be any number of levels deep. nesting counts archives inside archives.
+        """
         entries = [p for p in sorted(folder.iterdir())
                    if not p.is_symlink() and not p.name.endswith(".partial")
                    and p.name != "__MACOSX"]
@@ -68,9 +76,14 @@ class EventScan:
         for path in files:
             if path.suffix.lower() in EXECUTABLES:
                 self.note(self.label(path), "executable", "not opened; may hold a song")
+            elif is_readme(path.name):
+                for text in find_statements(path):  # may cover every song below this folder
+                    self.note(self.label(folder), "permission", text, file=path.name)
+            elif path.suffix.lower() in UNSUPPORTED_EXTS:
+                self.note(self.label(path), "unknown_format", "extract it yourself, then scan again")
             if not is_archive(path):
                 continue
-            if depth >= 6:
+            if nesting >= MAX_NESTING:
                 self.note(self.label(path), "archive_error", "archives nested too deeply")
                 continue
             if extracted:
@@ -98,12 +111,13 @@ class EventScan:
             if (dest, True) not in targets:
                 targets.append((dest, True))
 
+        folders = {p for p in entries if p.is_dir()}
         for target, in_work in targets:
-            before, found = len(self.rows), False
-            for song in self.find(target, in_work, depth + 1):
+            before, found = self.problems(), False
+            for song in self.find(target, in_work, nesting + (target not in folders)):
                 found = True
                 yield song
-            if not found and len(self.rows) == before:
+            if not found and self.problems() == before:
                 self.note(self.label(target), "no_charts", "no chart files found")
 
     def read(self, folder):
@@ -120,6 +134,9 @@ class EventScan:
                 elif path.suffix.lower() in EXECUTABLES:
                     notes.append(("executable", "", "included in the song, never run",
                                   str(path.relative_to(folder))))
+                elif is_readme(name):
+                    notes += [("permission", "mirror_ok", text, str(path.relative_to(folder)))
+                              for text in find_statements(path)]
         charts, hashes = [], []
         for path in paths:
             data = path.read_bytes()
@@ -227,8 +244,9 @@ def scan_event(event, library, index, overrides):
             "id": song_id, **{f: song[f] for f in TEXT_FIELDS},
             "events": sorted({*others, event.name}),
             "bpmMin": song["bpmMin"], "bpmMax": song["bpmMax"],
-            "charts": song["charts"], "drive": old["drive"] if old else None,
+            "charts": song["charts"],
         }
+        lib.apply_links(songs[song_id], old, fixes)
         entry = index.setdefault(song_id, {})
         if not (others and "source" in entry and Path(entry["source"]).is_dir()):
             entry["source"] = str(folder.absolute())
@@ -239,8 +257,8 @@ def scan_event(event, library, index, overrides):
 
     for song_id in previous - set(seen):
         song = songs[song_id]
-        if song["drive"]:
-            event.note("", "source_missing", "uploaded earlier, not found now; kept", song=song_id)
+        if song["drive_file_id"] or song["direct_url"] or song["official_url"]:
+            event.note("", "source_missing", "has links but was not found now; kept", song=song_id)
         elif len(song["events"]) > 1:
             song["events"].remove(event.name)
         else:
@@ -273,8 +291,6 @@ def main(argv=None):
                         help="folder with one subfolder per event (default: packages/)")
     parser.add_argument("--event", action="append", help="only scan this event (repeatable)")
     parser.add_argument("--review", type=Path, default=lib.ROOT / "review.csv")
-    parser.add_argument("--overrides", type=Path, default=lib.ROOT / "data" / "overrides.json",
-                        help="your corrections by song ID (optional)")
     lib.add_common_arguments(parser)
     args = parser.parse_args(argv)
     if not args.packages.is_dir():
@@ -287,7 +303,10 @@ def main(argv=None):
         events = [p for p in events if p.name in args.event]
     if not events:
         parser.error(f"no event folders in {args.packages}")
-    overrides = json.loads(args.overrides.read_text("utf-8")) if args.overrides.exists() else {}
+    for path in sorted(args.packages.iterdir()):
+        if path.is_file() and is_archive(path):
+            print(f"Ignored {printable(path.name)}: move it into a folder named after its event")
+    overrides = lib.load_overrides(args.overrides)
 
     with lib.lock(args.work):
         library, index = lib.load_library(args.library), lib.load_index(args.work)

@@ -9,7 +9,10 @@ from pathlib import Path
 
 from bms_parser import decode_bytes
 
-ARCHIVE_EXTS = {".zip", ".7z", ".rar", ".lzh", ".lha"}
+ARCHIVE_EXTS = {".zip", ".7z", ".rar", ".lzh", ".lha", ".tar", ".tgz", ".gz", ".bz2", ".xz"}
+UNSUPPORTED_EXTS = {".gca", ".dgca", ".ace", ".arj", ".cab", ".sit", ".zst", ".iso", ".img"}
+_OFFICE_EXTS = {".docx", ".xlsx", ".pptx", ".odt", ".ods", ".jar", ".apk", ".exe"}
+_LATER_PART = re.compile(r"\.(r\d\d|z\d\d|\d{3})$")
 
 
 class ArchiveError(Exception):
@@ -21,7 +24,15 @@ def is_archive(path):
     name = path.name.lower()
     if re.search(r"\.part\d+\.rar$", name):
         return bool(re.search(r"\.part0*1\.rar$", name))
-    return path.suffix.lower() in ARCHIVE_EXTS or bool(re.search(r"\.(zip|7z|rar)\.001$", name))
+    if path.suffix.lower() in ARCHIVE_EXTS or re.search(r"\.(zip|7z|rar)\.001$", name):
+        return True
+    if path.suffix.lower() in _OFFICE_EXTS or _LATER_PART.search(name) or not path.is_file():
+        return False
+    # A missing or odd extension: recognise ZIP, 7z, RAR and LZH by their first bytes.
+    with open(path, "rb") as handle:
+        head = handle.read(7)
+    return head.startswith((b"PK\x03\x04", b"7z\xbc\xaf\x27\x1c", b"Rar!\x1a\x07")) or (
+        head[2:5] == b"-lh" and head[6:7] == b"-")
 
 
 def fix_name(name):
@@ -72,6 +83,16 @@ def _extract_zip(archive, dest):
     return notes
 
 
+def _check_space(seven, archive, dest):
+    """Stop before a long extraction that cannot fit; event packages reach 24 GiB."""
+    result = subprocess.run([seven, "l", "-slt", "-ba", "-p", "--", str(archive)],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL)
+    size = sum(int(n) for n in re.findall(rb"^Size = (\d+)", result.stdout, re.MULTILINE))
+    if size > shutil.disk_usage(dest).free:
+        raise OSError(errno.ENOSPC, f"{archive.name} needs {size / 2**30:.1f} GiB of free space")
+
+
 def _extract_external(archive, dest):
     archive = archive.absolute()
     seven = shutil.which("7z") or shutil.which("7zz")
@@ -83,7 +104,8 @@ def _extract_external(archive, dest):
                          "-encoding", "cp932", "-output-directory", str(dest), str(archive)])
     if seven:
         commands.append([seven, "x", "-y", "-p", f"-o{dest}", "--", str(archive)])
-    if archive.suffix.lower() in (".7z", ".001"):
+        _check_space(seven, archive, dest)
+    if archive.suffix.lower() not in (".rar", ".lzh", ".lha", ".zip"):
         commands.reverse()
     if not commands:
         raise ArchiveError("install unar and p7zip-full to read this archive")
@@ -128,7 +150,9 @@ def extract(archive, dest):
     partial.mkdir(parents=True)
     try:
         notes = None
-        if archive.suffix.lower() == ".zip":
+        with open(archive, "rb") as handle:
+            zip_magic = handle.read(4) == b"PK\x03\x04"
+        if zip_magic or archive.suffix.lower() == ".zip":
             try:
                 notes = _extract_zip(archive, partial)
             except (zipfile.BadZipFile, NotImplementedError):

@@ -1,16 +1,23 @@
 # bms-archiver
 
-A standalone project: a static website to search and download BMS songs. The song
-files live in the owner's private Google Drive (5 TB).
+A public static website where anyone can search and download BMS songs without signing
+in. Backup copies live in the owner's Google Drive (5 TB) and are private unless the
+author allows redistribution.
 
 ## Rules
 
-- Cloud sessions only write code and sample data. Never download BMS packages or sign
-  in to Google Drive there. The owner runs scans and uploads on a Linux machine.
+- This project is independent. Never use data, song codes or code from the owner's older
+  BMS sheet and app.
+- Current scope: website, scripts and sample data only. Do not download BMS packages, touch
+  Google Drive or enable GitHub Pages. The owner runs scans and uploads on a Linux machine.
 - Look at what exists before changing it. Do not overwrite the owner's work or data.
 - Never commit tokens, rclone configuration or BMS packages. Keep `.gitignore` covering them.
 - Never run an executable from a package. Treat all archives as untrusted.
-- Uploads stay private. Never create a public link or change sharing (`rclone link` included).
+- Uploads are private. Only a file whose song has `mirror_ok: true` may be shared, one file at
+  a time, as "Anyone with the link, Viewer". Never share a folder.
+- Only the owner sets `mirror_ok`, in `data/overrides.json`. Scripts never set it to true; the
+  scan only reports redistribution statements from readme files in `review.csv`.
+- Never use `rclone link`: on Google Drive it ignores `--unlink` and turns sharing on.
 - Do not guess metadata. Missing, broken or conflicting values become `null` in
   `data/library.json` and get a row in `review.csv`. Corrections go in `data/overrides.json`.
 - Song IDs are fixed: a hash of the song's chart files. Changing the method breaks existing IDs.
@@ -20,8 +27,20 @@ files live in the owner's private Google Drive (5 TB).
 - The website is plain HTML, CSS and JavaScript with no build step, phone first, and works
   on GitHub Pages under a subpath (use relative URLs). Never play music automatically.
 - Sample data must be clearly marked as fake (`"sample": true`).
-- Work on a branch and open a pull request. Do not enable GitHub Pages unless the owner asks.
+- Work on a branch and open a pull request.
 - Reply to the owner in Vietnamese.
+
+## Links
+
+Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_id`, `size`,
+`mirror_ok` (default `false`) and `permission_note`. The website shows:
+
+1. Download with `direct_url`, the original file link, when there is one.
+2. Otherwise Download with `https://drive.google.com/uc?export=download&id=FILE_ID`, only if
+   `mirror_ok` is `true`. Never link to Drive's file viewer. Large files get the note "Google
+   Drive may ask you to confirm before downloading."
+3. "Official page" when `official_url` is set. A page that only presents the song goes here.
+4. "Not available yet" when there is none of these.
 
 ## Commands
 
@@ -32,8 +51,10 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 
 ## Layout
 
-- `index.html`, `css/`, `js/`: website, reads `data/library.json`
+- `index.html`, `about.html`, `css/`, `js/`: website, reads `data/library.json`
 - `tools/scan.py`: packages to `data/library.json` and `review.csv`
-- `tools/upload.py`: zips songs and uploads them with rclone
+- `tools/upload.py`: zips songs, uploads them with rclone and shares the allowed ones
+- `tools/takedown.py`: removes the download of a song and stops sharing its file
+- `tools/drive.py`: rclone and Drive sharing; `tools/permissions.py`: readme search
 - `tools/bms_parser.py`, `tools/archives.py`, `tools/library.py`: shared code
 - `packages/`, `work/`, `review.csv`: local only, ignored by Git
