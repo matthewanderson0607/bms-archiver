@@ -8,7 +8,7 @@ author allows redistribution.
 
 - This project is independent. Never use data, song codes or code from the owner's older
   BMS sheet and app.
-- Current scope: website, scripts and sample data, plus the one real song Luminaria. The website
+- Current scope: website and scripts, with one real song, Luminaria. The website
   is public on GitHub Pages from `main`. Do not download BMS packages or touch Google Drive. The owner runs scans and uploads on a Linux machine.
 - Look at what exists before changing it. Do not overwrite the owner's work or data.
 - Never commit tokens, rclone configuration or BMS packages. Keep `.gitignore` covering them.
@@ -30,7 +30,8 @@ author allows redistribution.
   artists keep their original text.
 - The website is plain HTML, CSS and JavaScript with no build step, phone first, and works
   on GitHub Pages under a subpath (use relative URLs). Never play music automatically.
-- Sample data must be clearly marked as fake (`"sample": true`).
+- The website has no sample songs. Any sample data must be clearly marked as fake
+  (`"sample": true`, IDs starting with `sample-`).
 - Work on a branch and open a pull request.
 - Reply to the owner in Vietnamese.
 
