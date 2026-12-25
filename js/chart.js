@@ -247,7 +247,7 @@ const SPEEDS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8];
 // `audio` is null or { url, seconds }; the music starts at the start of the chart.
 function liveView(chart, lanes, audio) {
   const [field, density] = [$("field"), $("density")];
-  const picture = document.createElement("canvas"); // the density bars, drawn once for each size
+  const picture = document.createElement("canvas"); // the density wave, drawn once for each size
   const last = chart.last;
   const start = audio ? 0 : Math.min(0, chart.times[0] - 1.5);
   const end = Math.max(last + 1.5, audio ? audio.seconds : 0);
@@ -263,11 +263,15 @@ function liveView(chart, lanes, audio) {
     if (!wide || !tall) return;
     if (!strip || strip.wide !== wide || strip.tall !== tall || strip.scale !== scale) {
       const p = painter(picture, wide, tall, scale);
-      for (const bar of chart.bars) {
-        const from = bar.time / end * wide;
-        box(p, from, tall - 4 - bar.heat * (tall - 10), Math.max((bar.end - bar.time) / end * wide - .5, .5),
-          bar.heat * (tall - 10), heatColor(bar.heat));
-      }
+      // A wave: the more notes in a stretch of time, the taller its bar.
+      const count = Math.max(1, Math.floor(wide / 5)), size = wide / count, part = end / count;
+      const amounts = Array.from({ length: count }, (_, i) =>
+        after(chart.times, (i + 1) * part) - (i ? after(chart.times, i * part) : 0));
+      const most = Math.max(...amounts);
+      amounts.forEach((amount, i) => {
+        const high = Math.max(2, amount / most * (tall - 10));
+        box(p, i * size + 1, (tall - high) / 2, size - 2, high, heatColor(amount / most));
+      });
       strip = { wide, tall, scale, g: density.getContext("2d") };
       density.width = picture.width;
       density.height = picture.height;
@@ -493,7 +497,7 @@ function liveView(chart, lanes, audio) {
   $("slower").addEventListener("click", () => setSpeed(-1));
   $("faster").addEventListener("click", () => setSpeed(1));
   // After a tap, Space means Play again and not the button that was tapped.
-  $("viewer").addEventListener("click", (event) => event.detail && document.activeElement.blur());
+  document.addEventListener("click", (event) => event.detail && document.activeElement.blur());
   document.addEventListener("keydown", (event) => {
     if (!live || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === " " && event.target.closest("button, a")) return; // the button handles it
@@ -519,6 +523,8 @@ function liveView(chart, lanes, audio) {
 
   return (on) => {
     live = on;
+    if (on) $("wave").prepend(density);
+    else $("chart").before(density);
     play(false);
     density.setAttribute("role", on ? "slider" : "img");
     density.setAttribute("aria-label", on ? "Position in the chart" : "Notes per second over the whole chart");
@@ -593,6 +599,7 @@ async function start() {
   await Promise.all(["400 11px", "700 11px"].map((font) => document.fonts.load(`${font} "Google Sans"`))).catch(() => {});
   $("status").hidden = true;
   $("viewer").hidden = false;
+  $("modes").hidden = false;
   drawColumns(chart, lanes, $("chart"));
   const audio = saved.audio ? { url: `data/audio/${id}.mp3`, seconds: saved.audio } : null;
   $("credit").hidden = !audio;
@@ -602,9 +609,10 @@ async function start() {
     for (const button of $("modes").children) button.setAttribute("aria-pressed", String(button.value === mode));
     $("chart").hidden = mode !== "chart";
     $("live").hidden = mode !== "live";
+    document.body.classList.toggle("live", mode === "live");
     setLive(mode === "live");
     // On a low screen the notes and Play fit together only after scrolling.
-    if (mode === "live") $("live").querySelector(".controls").scrollIntoView({ block: "nearest" });
+    if (mode === "live") $("live").querySelector(".dock").scrollIntoView({ block: "nearest" });
   };
   for (const button of $("modes").children) button.addEventListener("click", () => show(button.value));
   show("chart");
