@@ -239,15 +239,18 @@ function drawColumn(chart, lanes, column, g, tallest) {
   label(g, left + wide / 2, base + 34, clock(chart.bars[column.first].time), 12, COLORS.white, "center", true);
 }
 
-/* Live view: notes fall to the line. It only moves after Play, and has no sound. */
+/* Live view: notes fall to the line. It only moves after Play. Some songs have music. */
 
 const SPEEDS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8];
 
-function liveView(chart, lanes) {
+// `audio` is null or { url, seconds }; the music starts at the start of the chart.
+function liveView(chart, lanes, audio) {
   const [field, density] = [$("field"), $("density")];
   const picture = document.createElement("canvas"); // the density bars, drawn once for each size
   const last = Math.max(...chart.times.slice(-1), ...chart.holds.map((h) => h.endTime));
-  const start = Math.min(0, chart.times[0] - 1.5), end = last + 1.5;
+  const start = audio ? 0 : Math.min(0, chart.times[0] - 1.5);
+  const end = Math.max(last + 1.5, audio ? audio.seconds : 0);
+  let music = null, waiting = false;
   const byLane = lanes.map((_, i) => chart.notes.filter((n) => n.lane === i).map((n) => n.time));
   const holdsByLane = lanes.map((_, i) => chart.holds.filter((h) => h.lane === i));
   let time = start, speed = 4, playing = false, dragging = false, live = false, before = 0;
@@ -360,8 +363,9 @@ function liveView(chart, lanes) {
 
   function step(now) {
     if (!playing) return;
-    if (!dragging) time += Math.min((now - before) / 1000, .25);
+    const passed = Math.min((now - before) / 1000, .25);
     before = now;
+    if (!dragging) time = music ? followMusic(passed) : time + passed;
     if (time >= end) {
       time = end;
       play(false);
@@ -370,20 +374,88 @@ function liveView(chart, lanes) {
     if (playing) requestAnimationFrame(step);
   }
 
+  // The notes follow the music. Its clock moves in small jumps, so they are smoothed out.
+  function followMusic(passed) {
+    if (music.ended || time >= audio.seconds - .05) return time + passed;
+    const ready = !music.paused && !music.seeking && music.readyState >= 3;
+    if (waiting === ready) {
+      waiting = !ready;
+      showPlay();
+    }
+    if (!ready) return time; // still loading
+    const gap = music.currentTime - (time + passed);
+    return Math.abs(gap) > .08 ? music.currentTime : time + passed + gap * .1;
+  }
+
+  // Nothing is loaded before the first Play.
+  function startMusic() {
+    if (!music) {
+      music = new Audio();
+      music.preload = "auto";
+      music.muted = muted;
+      music.addEventListener("loadedmetadata", placeMusic);
+      music.addEventListener("error", dropMusic);
+      music.src = audio.url;
+    }
+    placeMusic();
+    waiting = true;
+    if (time < audio.seconds - .05) {
+      music.play().catch((error) => error.name !== "AbortError" && dropMusic());
+    }
+  }
+
+  function placeMusic() {
+    if (music && music.readyState && time < audio.seconds) music.currentTime = time;
+  }
+
+  function dropMusic() {
+    if (!audio) return;
+    audio = music = null;
+    waiting = false;
+    $("trouble").hidden = false;
+    $("sound").hidden = true;
+    showPlay();
+  }
+
+  let muted = false;
+  function showSound() {
+    $("sound").replaceChildren(icon(muted ? "mute" : "sound"));
+    $("sound").setAttribute("aria-pressed", String(!muted));
+    if (music) music.muted = muted;
+  }
+
+  function showPlay() {
+    const text = !playing ? (time >= end ? "Play again" : "Play") : waiting ? "Loading…" : "Pause";
+    $("play").replaceChildren(icon(playing ? "pause" : "play"), text);
+  }
+
   function play(on) {
     if (on && !playing) {
       if (time >= end) time = start;
       before = performance.now();
+      if (audio) startMusic();
       requestAnimationFrame(step);
     }
+    if (!on) {
+      waiting = false;
+      if (music) music.pause();
+    }
     playing = on;
-    $("play").replaceChildren(icon(on ? "pause" : "play"), on ? "Pause" : time >= end ? "Play again" : "Play");
+    showPlay();
   }
 
   function seek(to) {
     time = Math.max(start, Math.min(end - .01, to));
+    if (!dragging) placeSought();
     if (!playing) play(false);
     draw();
+  }
+
+  function placeSought() {
+    if (!music) return;
+    placeMusic();
+    // The music may have ended, or not have started, at the place left behind.
+    if (playing && music.paused) startMusic();
   }
 
   function setSpeed(change) {
@@ -405,7 +477,15 @@ function liveView(chart, lanes) {
     drag(event);
   });
   density.addEventListener("pointermove", (event) => dragging && drag(event));
-  for (const name of ["pointerup", "pointercancel"]) density.addEventListener(name, () => { dragging = false; });
+  for (const name of ["pointerup", "pointercancel"]) {
+    density.addEventListener(name, () => {
+      if (dragging) placeSought();
+      dragging = false;
+    });
+  }
+  $("sound").hidden = !audio;
+  $("sound").addEventListener("click", () => { muted = !muted; showSound(); });
+  showSound();
   field.addEventListener("click", () => play(!playing));
   $("play").addEventListener("click", () => play(!playing));
   $("slower").addEventListener("click", () => setSpeed(-1));
@@ -507,7 +587,10 @@ async function start() {
   $("status").hidden = true;
   $("viewer").hidden = false;
   drawColumns(chart, lanes, $("chart"));
-  const setLive = liveView(chart, lanes);
+  const audio = saved.audio ? { url: `data/audio/${id}.mp3`, seconds: saved.audio } : null;
+  $("credit").hidden = !audio;
+  $("credit").append("Music: ", original("span", "", song.credit || song.artist || "Unknown artist"));
+  const setLive = liveView(chart, lanes, audio);
   const show = (mode) => {
     for (const button of $("modes").children) button.setAttribute("aria-pressed", String(button.value === mode));
     $("chart").hidden = mode !== "chart";

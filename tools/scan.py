@@ -239,7 +239,7 @@ def scan_event(event, library, index, overrides, library_path):
             playable = [None] * len(playable)
             for chart in song["charts"]:
                 chart["notes"] = None
-        lib.save_chart_file(library_path, song, playable)
+        lib.save_chart_file(library_path, song, playable, fixes)
 
         old = songs.get(song_id)
         others = [e for e in old["events"] if e != event.name] if old else []

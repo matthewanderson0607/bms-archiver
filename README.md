@@ -127,6 +127,8 @@ These also go in `data/overrides.json`, next to any corrections:
 | `direct_url` | Original link that downloads the file itself; always preferred |
 | `official_url` | Page that presents the song; shown as "Official page" |
 | `mirror_ok` | `true` only if the author allows redistribution; makes the Drive copy public |
+| `audio_ok` | `true` only if the author allows the music on this website; see step 7 |
+| `audio_credit` | Name shown as "Music: …" in the Live view, as the author asks; the artist if absent |
 | `chart_view` | `false` hides the chart pages of a song; `takedown.py` sets this |
 | `permission_note` | Where the permission comes from; public in the song list |
 
@@ -164,24 +166,41 @@ After changing `mirror_ok`, run the upload again before publishing the list.
 
 Do not use `rclone link --unlink` to stop sharing. On Google Drive it does the opposite.
 
-## 7. Remove a song on request
+## 7. Add music to the Live view
+
+```sh
+sudo apt install ffmpeg python3-numpy
+python3 tools/render_audio.py
+```
+
+This mixes the sounds of each song with `"audio_ok": true` into `data/audio/SONG_ID.mp3`, about
+1.2 MB per minute. Only set `audio_ok` when the author allows the music on a website like this
+one, and write where that is said in `permission_note`. Songs are skipped when done before; use
+`--redo` to mix them again. A chart gets the music only if at least 90% of its sounds are the
+same, at the same time. `.bmson` songs are not supported yet.
+
+The files are public and stay in the Git history, and a GitHub Pages site may hold 1 GB, so add
+music to selected songs only.
+
+## 8. Remove a song on request
 
 ```sh
 python3 tools/takedown.py SONG_ID --note "Removed at the author's request"
 ```
 
 This removes the Download button, both the original link and the Drive copy, deletes the notes
-used by the chart pages (`data/charts/SONG_ID.json`), and stops sharing the file. Later scans and uploads keep the decision. The private copy stays on Drive, and an
+and music used by the chart pages (in `data/charts/` and `data/audio/`), and stops sharing the file. Later scans and uploads keep the decision. The private copy stays on Drive, and an
 "Official page" link stays. If the command reports a failure, the file may still be public:
 run it again. Then commit and push the `data` folder, or the website will not change.
 
-## 8. Check the website
+## 9. Check the website
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open <http://localhost:8000>, then commit `data/library.json` and `data/charts/` (and
+Open <http://localhost:8000>. This simple server cannot jump to another place in the music, but
+GitHub Pages can. Then commit `data/library.json`, `data/charts/` and `data/audio/` (and
 `data/overrides.json` if you made one). This publishes the song details, links, permission notes,
 Drive file IDs, and the notes of every chart.
 
