@@ -67,11 +67,11 @@ def write_text(path, text):
 
 
 def load_library(path):
-    """Load the library. Sample songs never mix with real ones."""
+    """Load the library without its sample songs, so that scans never keep them."""
     if path.exists():
         library = json.loads(path.read_text("utf-8"))
-        if not library.get("sample"):
-            return library
+        library["songs"] = [s for s in library["songs"] if not s["id"].startswith("sample-")]
+        return {**library, "sample": False}
     return {"version": 1, "sample": False, "songs": []}
 
 

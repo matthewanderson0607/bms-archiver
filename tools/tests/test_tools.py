@@ -257,7 +257,7 @@ class ScanTest(ToolTest):
         self.assertEqual({s["id"] for s in self.scan()}, ids)
 
     def test_sample_library_is_replaced(self):
-        (self.root / "library.json").write_text('{"sample": true, "songs": [{"id": "x"}]}')
+        (self.root / "library.json").write_text('{"sample": true, "songs": [{"id": "sample-x"}]}')
         (self.event / "song").mkdir()
         (self.event / "song" / "a.bms").write_bytes(bms())
         self.assertEqual(len(self.scan()), 1)

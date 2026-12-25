@@ -8,8 +8,8 @@ author allows redistribution.
 
 - This project is independent. Never use data, song codes or code from the owner's older
   BMS sheet and app.
-- Current scope: website, scripts and sample data only. Do not download BMS packages, touch
-  Google Drive or enable GitHub Pages. The owner runs scans and uploads on a Linux machine.
+- Current scope: website, scripts and sample data, plus the one real song Luminaria. The website
+  is public on GitHub Pages from `main`. Do not download BMS packages or touch Google Drive. The owner runs scans and uploads on a Linux machine.
 - Look at what exists before changing it. Do not overwrite the owner's work or data.
 - Never commit tokens, rclone configuration or BMS packages. Keep `.gitignore` covering them.
 - Never run an executable from a package. Treat all archives as untrusted.
@@ -80,8 +80,11 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 ## Test set
 
 - Test every feature related to charts with the Luminaria package in `work/ref/` as well. Never
-  commit the package, or images or note data made from it.
-- Only these figures are committed: Hyper 1272 notes, Another 1870 notes, BPM 197 to 227, and
+  commit the package, its audio, or images from it.
+- The owner chose to publish the song's details and notes on the website, as the scan writes them:
+  its entry in `data/library.json` and `data/charts/f05634dc87d146c2.json`. No other data from the
+  package is committed. Its event is empty because the package does not name one.
+- Figures to check against: Hyper 1272 notes, Another 1870 notes, BPM 197 to 227, and
   about 148 seconds of mixed audio.
 - Without the package those tests are skipped, not failed.
 - `tools/tests/` also has small made-up charts for long notes, `#LNOBJ`, STOP, `#RANDOM`,

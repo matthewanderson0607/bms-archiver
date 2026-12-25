@@ -159,6 +159,14 @@ class ChartFileTest(ToolTest):
         self.scan()
         self.assertEqual(list(self.charts.iterdir()), [])
 
+    def test_scan_drops_samples_and_keeps_real_songs(self):
+        real = {**self.scan()[0], "id": "0123456789abcdef", "events": []}
+        library = {"version": 1, "sample": True, "songs": [real, {**real, "id": "sample-01"}]}
+        (self.root / "library.json").write_text(json.dumps(library), "utf-8")
+        ids = {song["id"] for song in self.scan()}
+        self.assertIn(real["id"], ids)
+        self.assertNotIn("sample-01", ids)
+
     def test_takedown_removes_chart_file_for_good(self):
         song = self.scan()[0]
         self.assertEqual(self.run_tool(takedown, song["id"]), 0)
