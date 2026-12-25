@@ -23,7 +23,8 @@ EXECUTABLES = {".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".vbs", ".ps1", "
                ".sh", ".dll", ".lnk", ".pif"}
 MAX_NESTING = 6
 REVIEW_COLUMNS = ["event", "source", "song_id", "file", "code", "field", "detail"]
-CHART_FIELDS = ("title", "subtitle", "artist", "genre", "bpmMin", "bpmMax", "keys", "level")
+CHART_FIELDS = ("title", "subtitle", "artist", "genre", "bpmMin", "bpmMax", "keys", "level",
+                "difficulty")
 
 
 def printable(value):

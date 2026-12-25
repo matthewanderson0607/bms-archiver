@@ -6,6 +6,8 @@ CHART_EXTS = {".bms", ".bme", ".bml", ".pms", ".bmson"}
 TEXT_FIELDS = ("title", "subtitle", "artist", "genre")
 MAX_CHART_BYTES = 100 * 1024 * 1024
 
+DIFFICULTIES = ("beginner", "normal", "hyper", "another", "insane")  # #DIFFICULTY 1 to 5
+
 _NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)", re.ASCII)
 _OBJECT_LINE = re.compile(rb"#(\d{3})([0-9A-Za-z]{2}):\s*([0-9A-Za-z]*)")
 _HEADER_LINE = re.compile(rb"#([A-Za-z][0-9A-Za-z]*)(?:\s+(.*))?$", re.DOTALL)
@@ -78,7 +80,7 @@ def _header_text(name, raw, issues, is_utf8):
 
 def _empty():
     return {"title": None, "subtitle": None, "artist": None, "genre": None,
-            "bpmMin": None, "bpmMax": None, "keys": None, "level": None}
+            "bpmMin": None, "bpmMax": None, "keys": None, "level": None, "difficulty": None}
 
 
 def _bpm_range(chart, base, changes, starts_with_change, issues):
@@ -157,7 +159,7 @@ def parse_bms(data, ext):
             depth = max(0, depth - 1)
         elif re.fullmatch(r"(EX)?BPM[0-9A-Z]{2}", upper):
             bpm_table[name[-2:]] = number(value.decode("ascii", "replace"))
-        elif upper in ("TITLE", "SUBTITLE", "ARTIST", "GENRE", "BPM", "PLAYLEVEL", "BASE"):
+        elif upper in ("TITLE", "SUBTITLE", "ARTIST", "GENRE", "BPM", "PLAYLEVEL", "DIFFICULTY", "BASE"):
             if depth:
                 conditional.add(upper)
             else:
@@ -180,6 +182,11 @@ def parse_bms(data, ext):
         return value
 
     chart["level"] = numeric("PLAYLEVEL", "level")
+    difficulty = numeric("DIFFICULTY", "difficulty")
+    if difficulty in range(1, len(DIFFICULTIES) + 1):
+        chart["difficulty"] = difficulty
+    elif difficulty is not None:
+        issues.append(("invalid", "difficulty", f"#DIFFICULTY {difficulty}"))
     base = numeric("BPM", "bpm")
     if headers.get("BASE") != b"62":  # base-62 IDs are case-sensitive, base-36 IDs are not
         bpm_table = {k.upper(): v for k, v in bpm_table.items()}
@@ -226,6 +233,11 @@ def parse_bmson(data):
     chart["level"] = numeric(info.get("level"))
     if chart["level"] is None:
         issues.append(("missing", "level", "no numeric info.level"))
+    name = info.get("chart_name")
+    if isinstance(name, str) and name.strip().lower() in DIFFICULTIES:
+        chart["difficulty"] = DIFFICULTIES.index(name.strip().lower()) + 1
+    else:
+        issues.append(("missing", "difficulty", f"info.chart_name is {name!r}"))
     base = numeric(info.get("init_bpm"))
     if base is None:
         issues.append(("missing", "bpm", "no numeric info.init_bpm"))
