@@ -205,7 +205,9 @@ a.line { background: var(--control); }
   .stage { box-shadow: 0 0 0 .25rem var(--card); } /* a frame by tone, as the page is dark too */
 }
 #density { flex: none; height: 3.5rem; margin: .75rem 0; border-radius: 1rem; }
-#density[role=slider] { cursor: pointer; touch-action: none; }
+#density[role=slider] { height: 2.75rem; margin: .5rem 0; cursor: pointer; touch-action: none; }
+#viewer:has(#live:not([hidden])) #facts { display: none; } /* the room goes to the notes */
+#viewer:has(#live:not([hidden])) #modes { margin-top: .5rem; }
 #chart { padding: 1.5rem 1.5rem .5rem; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
 #chart canvas { display: inline-block; vertical-align: bottom; }
 /* Live fills the rest of the screen. */
@@ -215,7 +217,8 @@ a.line { background: var(--control); }
 .now .round { flex: none; background: var(--control); color: var(--ink); }
 #trouble { margin: 0 .25rem .5rem; }
 #now, #credit { margin: 0; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
-#field { flex: 1 1 12rem; min-height: 12rem; height: 12rem; cursor: pointer; touch-action: manipulation; }
+#field { flex: 1 1 12rem; width: calc(100% + 2rem); min-height: 12rem; height: 12rem; margin: 0 -1rem; border-radius: 0; cursor: pointer; touch-action: manipulation; }
+@media (min-width: 65rem) { #field { border-radius: 1.5rem; } } /* not at the edge of the screen */
 .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; width: 100%; max-width: 36rem; margin: .75rem auto 0; scroll-margin-bottom: .75rem; }
 .controls .primary { flex: 1; }
 .speed { display: flex; min-width: 0; align-items: center; gap: .25rem; }
