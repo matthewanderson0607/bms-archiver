@@ -1,1 +1,181 @@
 # bms-archiver
+
+A static website where anyone can search and download BMS songs, without signing in. It is
+unofficial, and all rights to the songs belong to their authors.
+
+Downloads use the original file link when there is one. Copies on Google Drive are private,
+and only offered for songs whose authors allow redistribution.
+
+The list in `data/library.json` is currently **sample data**. The first scan replaces it.
+
+## What you need
+
+A Linux machine with Python 3.11 or newer, a torrent client, and enough disk space. Each
+BOFU2016 to BOFXVI package is 14 to 24 GiB, and its extracted songs need at least that much
+again. Process one event at a time if space is short.
+
+```sh
+sudo apt install git python3 unar p7zip-full rclone
+git clone https://github.com/matthewanderson0607/bms-archiver.git
+cd bms-archiver
+python3 -m unittest discover -s tools/tests
+```
+
+## 1. Download the event packages
+
+| Events | Source | Format |
+| --- | --- | --- |
+| BOFU2016 to BOFXVI | <https://blog.polyohm.net/articles/misc/2019/05/02/BMS-package/index.html> | One `.7z` per event, by torrent |
+| BOFXVII, BOF:ET | <https://package.bms.ms/> | In folders; format not confirmed yet |
+
+Wait until a torrent is complete before scanning it.
+
+Put each event in its own folder inside `packages/`. The folder name is the event name
+shown on the website:
+
+```text
+packages/
+  BOFU2016/
+    the-package.7z
+  BOFXVII/
+    any folders and archives
+  BOF:ET/
+```
+
+Leave archives as they are; do not rename the parts of a split archive. The scan
+finds songs at any folder depth and in archives inside archives. It reads ZIP, 7z, RAR, LZH
+and TAR, even with a missing or wrong extension. Other formats are listed for review.
+To keep packages on another disk, add `--packages /path/to/packages --work /path/to/work`
+to the scan, and the same `--work` to the upload.
+
+## 2. Scan
+
+```sh
+python3 tools/scan.py                    # every event
+python3 tools/scan.py --event BOFXVII    # one event; the others are kept
+```
+
+This extracts songs to `work/`, reads their charts and writes `data/library.json` and
+`review.csv`. Your packages are not changed, and programs inside them are never run.
+If it stops, run the same command again: finished archives are not extracted twice. An
+archive that was interrupted halfway, such as a large `.7z`, starts over.
+
+BPM ranges include BPM changes inside the chart. The number of keys comes from the lanes
+that have notes.
+
+## 3. Review
+
+Open `review.csv`. Missing or unclear values are left empty in the library, not guessed.
+
+| Code | Meaning |
+| --- | --- |
+| `missing`, `invalid`, `bpm`, `keys` | A value is absent or cannot be used |
+| `encoding`, `check_text` | The text encoding is unclear |
+| `conflict` | Charts of one song disagree |
+| `unreadable` | The chart file is damaged |
+| `duplicate_removed` | Identical charts; listed once |
+| `possible_duplicate` | Shared charts, or the same title and artist; both kept |
+| `archive_error`, `extract_note` | An archive failed or had an odd file name or link |
+| `no_charts`, `loose_charts` | No song found, or charts sit directly in the event folder |
+| `permission` | A readme sentence about redistribution, for you to judge (see step 4) |
+| `unknown_format` | An archive type the scan cannot read |
+| `executable` | A program was found; it was not run |
+| `source_missing` | A song with links is no longer in the packages |
+
+To correct a value, create `data/overrides.json` using the song ID from the review file,
+then scan again:
+
+```json
+{
+  "0123456789abcdef": {
+    "title": "Correct title",
+    "genre": "Correct genre",
+    "charts": { "another.bms": { "level": 12, "bpmMin": 90, "bpmMax": 180 } }
+  }
+}
+```
+
+Song fields are `title`, `subtitle`, `artist` and `genre`. Chart fields also include `keys`,
+`level`, `bpmMin` and `bpmMax`.
+
+To find a song ID by title: `grep -i "title" data/library.json | cut -c1-30`.
+
+## 4. Add links and permissions
+
+These also go in `data/overrides.json`, next to any corrections:
+
+```json
+{
+  "0123456789abcdef": {
+    "direct_url": "https://example.com/song.zip",
+    "official_url": "https://example.com/song",
+    "mirror_ok": true,
+    "permission_note": "Readme: redistribution allowed"
+  }
+}
+```
+
+| Field | Use |
+| --- | --- |
+| `direct_url` | Original link that downloads the file itself; always preferred |
+| `official_url` | Page that presents the song; shown as "Official page" |
+| `mirror_ok` | `true` only if the author allows redistribution; makes the Drive copy public |
+| `permission_note` | Where the permission comes from; public in the song list |
+
+Read the `permission` rows in `review.csv` before you decide. The scan reports sentences, for
+and against, and never sets `mirror_ok` itself. No row means nothing was found, not that
+redistribution is allowed. Setting `mirror_ok` to `true` or `false` marks a song as reviewed
+and removes its row.
+
+## 5. Connect Google Drive
+
+Run `rclone config` once and create a remote named `gdrive` of type `drive`, signed in with
+your Google account. The scope `drive.file` is enough and safest: rclone then only sees files
+it created. With that scope it cannot see a `BMS` folder you made yourself, so let the script
+create the folder.
+
+The sign-in is stored in `~/.config/rclone/rclone.conf`. Never put that file in this repository.
+
+## 6. Upload
+
+```sh
+python3 tools/upload.py --dry-run    # show what would be uploaded and shared
+python3 tools/upload.py --limit 3    # try a few first
+python3 tools/upload.py              # upload the rest
+```
+
+Each song becomes one ZIP in the `BMS` folder. The script checks the upload, then saves its
+file ID and size in `data/library.json`. If it stops, for example at Google's daily upload
+limit, run it again later to continue. Use `--redo SONG_ID` to upload a song again.
+
+Files are private. Only songs with `"mirror_ok": true` are shared, file by file, as "Anyone
+with the link, Viewer". Keep the `BMS` folder private: the script stops if it is public.
+
+After changing `mirror_ok`, run the upload again before publishing the list.
+`python3 tools/upload.py --limit 0` updates sharing without uploading anything.
+
+Do not use `rclone link --unlink` to stop sharing. On Google Drive it does the opposite.
+
+## 7. Remove a song on request
+
+```sh
+python3 tools/takedown.py SONG_ID --note "Removed at the author's request"
+```
+
+This removes the Download button, both the original link and the Drive copy, and stops sharing
+the file. Later scans and uploads keep the decision. The private copy stays on Drive, and an
+"Official page" link stays. If the command reports a failure, the file may still be public:
+run it again. Then commit and push both data files, or the website will not change.
+
+## 8. Check the website
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open <http://localhost:8000>, then commit `data/library.json` (and `data/overrides.json` if
+you made one). This publishes the song details, links, notes and Drive file IDs.
+
+GitHub Pages is not enabled yet. The repository must be public first, so that visitors can
+open GitHub Issues for removal requests. Then choose **Settings > Pages > Deploy from a
+branch**, then `main` and `/ (root)`.
