@@ -6,7 +6,6 @@
   --ink: #181b22;
   --muted: #4b5262;
   --outline: #747c8d;
-  --soft-line: #c3c8d4;
   --primary: #2f55c7;
   --on-primary: #fff;
   --tonal: #d8e1ff;
@@ -28,8 +27,7 @@
     --ink: #e6e9f1;
     --muted: #b6bccb;
     --outline: #8b93a5;
-    --soft-line: #3d4453;
-    --primary: #b1c5ff;
+      --primary: #b1c5ff;
     --on-primary: #12296a;
     --tonal: #2c3e74;
     --on-tonal: #dce4ff;
@@ -80,9 +78,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .chips::-webkit-scrollbar { display: none; }
 .chips span { display: flex; gap: .5rem; }
 .chips span:empty { display: none; }
-.chip { display: inline-flex; flex: none; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 .9rem; border: 1px solid var(--soft-line); border-radius: .75rem; color: var(--muted); font-size: .925rem; font-weight: 500; white-space: nowrap; transition: border-radius .25s var(--ease), background-color .2s; }
+.chip { display: inline-flex; flex: none; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem; background: var(--card); border-radius: .75rem; color: var(--muted); font-size: .925rem; font-weight: 500; white-space: nowrap; transition: border-radius .25s var(--ease), background-color .2s; }
 .chip .icon { width: 1.125rem; height: 1.125rem; }
-.chip.on, .chip[aria-pressed=true] { border-color: transparent; border-radius: 1.375rem; background: var(--tonal); color: var(--on-tonal); }
+.chip.on, .chip[aria-pressed=true] { border-radius: 1.375rem; background: var(--tonal); color: var(--on-tonal); }
 .chip:focus-visible { outline-offset: -3px; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.25rem; border-radius: 1.5rem; background: var(--tonal); color: var(--on-tonal); font-weight: 600; text-decoration: none; transition: border-radius .25s var(--ease); }
@@ -118,7 +116,7 @@ legend { padding: 0 0 .375rem; }
   dialog { margin: auto; border-radius: 1.75rem; }
 }
 
-/* Songs: compact rows that open in place to list their charts */
+/* Songs: a name and an arrow; opening one lists its charts and links */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .5rem; min-height: 2.75rem; padding: 0 .25rem; }
 #status { margin: 0; color: var(--muted); font-size: .9rem; }
 #sorts { display: flex; margin-right: -.5rem; }
@@ -126,46 +124,52 @@ legend { padding: 0 0 .375rem; }
 #sorts [aria-pressed=true] { color: var(--primary); font-weight: 700; }
 #sorts .icon { width: 1rem; height: 1rem; stroke-width: 2.5; transition: transform .25s var(--ease); }
 #sorts .up .icon { transform: rotate(180deg); }
-#songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: 0 1.5rem; margin: 0 -.5rem; }
-#songs > li { min-width: 0; border-radius: 1.25rem; }
+#songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: .125rem 1rem; margin: 0 -.5rem; }
+#songs > li { min-width: 0; border-radius: 1.5rem; }
 #songs > .open { margin: .25rem 0; background: var(--card); }
-.song { display: flex; align-items: center; }
-.row { display: flex; flex: 1; align-items: center; gap: .625rem; min-width: 0; min-height: 4.5rem; padding: .5rem .5rem .5rem .75rem; border-radius: 1.25rem; text-align: left; }
+.row { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.25rem; padding: .625rem 1rem .625rem .75rem; border-radius: 1.5rem; text-align: left; }
 .row-text { flex: 1; min-width: 0; }
 .row-title, .row-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-title { font-size: 1.0625rem; font-weight: 500; }
+.row-title { font-size: 1.0625rem; font-weight: 600; }
 .row-sub { color: var(--muted); font-size: .875rem; }
+.row-sub b { color: var(--ink); font-weight: 600; }
+.row > .icon { color: var(--muted); transition: transform .25s var(--ease); }
 [aria-expanded=true] :is(.row-title, .row-sub) { white-space: normal; overflow-wrap: anywhere; }
-.level { flex: none; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
-.row > .icon { color: var(--muted); stroke-width: 2.5; transition: transform .25s var(--ease); }
+[aria-expanded=true] .row-title { font-size: 1.25rem; line-height: 1.3; font-weight: 700; }
 [aria-expanded=true] > .icon { transform: rotate(180deg); }
-.quick { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 3.5rem; min-height: 3.5rem; border-radius: 1rem; color: var(--muted); text-decoration: none; }
-.quick.primary { color: var(--primary); }
-.quick .icon { width: 1.5rem; height: 1.5rem; }
-.quick small { font-size: .75rem; white-space: nowrap; }
 @media (hover: hover) {
-  #songs > :not(.open) .row:hover, a.quick:hover, #sorts button:hover { background: var(--card); }
+  #songs > :not(.open) .row:hover, #sorts button:hover { background: var(--card); }
 }
 .unknown { color: var(--muted); font-style: italic; }
 
-.details { padding: 0 .75rem 1rem; }
-.facts { margin: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+/* An opened song: charts, then its links, all drawn as the same kind of line */
+.details { padding: 0 .75rem .75rem; animation: open .25s var(--ease); }
+@keyframes open { from { opacity: 0; transform: translateY(-.375rem); } }
+.facts { margin: -.25rem 0 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
 .facts span:not(:last-child)::after { content: " · "; }
-.details .button { margin-top: .75rem; }
+.lines { display: grid; gap: .375rem; margin-top: .75rem; }
+.line { display: flex; align-items: center; gap: .875rem; min-height: 3.25rem; padding: .25rem .75rem .25rem .25rem; border-radius: 1rem; color: var(--ink); text-decoration: none; }
+.line-text { flex: 1; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.line small { display: block; color: var(--muted); font-size: .8125rem; font-weight: 400; }
+.mark { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .875rem; background: var(--page); }
+.mark b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+a.line .mark { background: var(--tonal); color: var(--on-tonal); }
+.line.download { background: var(--primary); color: var(--on-primary); padding-block: .375rem; transition: border-radius .25s var(--ease); }
+.line.download .mark, .line.download small { background: none; color: inherit; }
+.line.none { color: var(--muted); }
+.line.none .mark { background: none; }
+@media (hover: hover) {
+  a.line:hover { background-image: linear-gradient(#8883, #8883); }
+}
 
 /* Each key mode is drawn as its lanes: red scratch, then white and blue keys. */
-.charts { margin: .5rem 0 0; }
-.charts li { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; border-top: 1px solid var(--soft-line); }
-.chart-name { flex: 1; min-width: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
-.charts b { min-width: 3rem; text-align: center; font-size: 1.375rem; font-variant-numeric: tabular-nums; }
-.lanes { display: flex; gap: 1px; height: 1.375rem; padding: 2px; border-radius: 4px; background: var(--lane-bed); }
+.lanes { display: flex; flex: none; gap: 1px; height: 1.375rem; padding: 2px; border-radius: 4px; background: var(--lane-bed); }
 .lanes:empty { display: none; }
 .lanes i { width: 3px; background: var(--lane-white); }
 .lanes .b { background: var(--lane-blue); }
 .lanes .s { width: 6px; background: var(--lane-red); }
 .lanes .gap { width: 2px; background: none; }
 
-.note { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
 #more { display: flex; width: 100%; margin-top: 1rem; }
 
 /* About page */
