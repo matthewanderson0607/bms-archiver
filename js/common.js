@@ -19,6 +19,22 @@ function original(tag, className, text) {
   return node;
 }
 
+// Loading failed: say so, and offer to run `again` without leaving the page.
+let retried = false;
+function offerRetry(text, again) {
+  const button = element("button", "button primary", "Try again");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    retried = true;
+    button.remove();
+    $("status").textContent = "Loading…";
+    again();
+  });
+  $("status").textContent = text;
+  $("status").after(button);
+  if (retried) button.focus(); // the button pressed before this one is gone
+}
+
 function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use");

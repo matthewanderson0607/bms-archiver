@@ -319,7 +319,7 @@ async function start() {
     $("sample").hidden = !library.sample;
   } catch (error) {
     console.error(error);
-    $("status").textContent = "The song list could not be loaded. Check your connection and reload the page.";
+    offerRetry("The song list could not be loaded. Check your connection.", start);
     return;
   }
   fillSelect($("event"), [...new Set(songs.flatMap((s) => s.events))].sort(), (event) => event);

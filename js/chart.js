@@ -118,8 +118,9 @@ function decode(saved) {
 
   const times = notes.map((n) => n.time);
   const length_ = Math.max(times[times.length - 1] - times[0], 1);
+  const last = Math.max(...times.slice(-1), ...holds.map((h) => h.endTime));
   const peak = times.reduce((most, time, i) => Math.max(most, after(times, time + 1 - 1e-6) - i), 0);
-  return { bars, notes, holds, times, changes, stops, beatAt, pointAt, length: length_, peak, end: bars[bars.length - 1].end };
+  return { bars, notes, holds, times, changes, stops, beatAt, pointAt, length: length_, last, peak, end: bars[bars.length - 1].end };
 }
 
 function heatColor(value) {
@@ -247,7 +248,7 @@ const SPEEDS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8];
 function liveView(chart, lanes, audio) {
   const [field, density] = [$("field"), $("density")];
   const picture = document.createElement("canvas"); // the density bars, drawn once for each size
-  const last = Math.max(...chart.times.slice(-1), ...chart.holds.map((h) => h.endTime));
+  const last = chart.last;
   const start = audio ? 0 : Math.min(0, chart.times[0] - 1.5);
   const end = Math.max(last + 1.5, audio ? audio.seconds : 0);
   let music = null, waiting = false;
@@ -282,7 +283,7 @@ function liveView(chart, lanes, audio) {
     s.fillStyle = "#fff";
     s.fillRect(done - scale, 0, 2 * scale, density.height);
     density.setAttribute("aria-valuenow", String(Math.max(0, Math.round(time))));
-    density.setAttribute("aria-valuetext", `${clock(time)} of ${clock(last)}`);
+    density.setAttribute("aria-valuetext", `${clock(Math.min(time, last))} of ${clock(last)}`);
   }
 
   function resize() {
@@ -358,7 +359,7 @@ function liveView(chart, lanes, audio) {
       label(g, (left + right) / 2, height * .3, String(passed), 34, "#fff", "center", true);
       g.globalAlpha = 1;
     }
-    $("now").textContent = `BPM ${chart.pointAt(time).bpm} · ${passed - after(chart.times, time - 1)} notes/s · ${clock(time)} / ${clock(last)}`;
+    $("now").textContent = `BPM ${chart.pointAt(time).bpm} · ${passed - after(chart.times, time - 1)} notes/s · ${clock(Math.min(time, last))} / ${clock(last)}`;
   }
 
   function step(now) {
@@ -500,6 +501,11 @@ function liveView(chart, lanes, audio) {
       " ": () => play(!playing),
       ArrowLeft: () => seek(time - 3), ArrowRight: () => seek(time + 3),
       ArrowUp: () => setSpeed(1), ArrowDown: () => setSpeed(-1),
+      // Elsewhere these keys scroll the page.
+      ...(event.target === density && {
+        Home: () => seek(start), End: () => seek(end),
+        PageUp: () => seek(time + 15), PageDown: () => seek(time - 15),
+      }),
     }[event.key];
     if (!action) return;
     event.preventDefault();
@@ -528,7 +534,7 @@ function liveView(chart, lanes, audio) {
 function showFacts(saved, chart, name) {
   const rate = (value) => `${value} notes/s`;
   const facts = [["", name], ["", `${saved.keys} Keys`], ["notes", saved.notes],
-    ["BPM", formatRange(saved.bpmMin, saved.bpmMax)], ["Length", clock(chart.length)],
+    ["BPM", formatRange(saved.bpmMin, saved.bpmMax)], ["Length", clock(chart.last)],
     ["Average", rate((chart.notes.length / chart.length).toFixed(1))], ["Peak", rate(chart.peak)]];
   $("facts").replaceChildren(...facts.map(([term, value]) => {
     const fact = element("div", term === "notes" ? "after" : ""); // "1870 notes", but "BPM 197"
@@ -554,7 +560,6 @@ function setUpBack() {
 }
 
 async function start() {
-  setUpBack();
   const query = new URLSearchParams(location.search);
   const id = query.get("id") || "", number = Number(query.get("chart") || 1);
   const fail = (text) => { $("status").textContent = text; };
@@ -567,7 +572,7 @@ async function start() {
     song = await response.json();
   } catch (error) {
     console.error(error);
-    return fail("The chart could not be loaded. Check your connection and reload the page.");
+    return offerRetry("The chart could not be loaded. Check your connection.", start);
   }
   const saved = song.charts[number - 1];
   if (!saved || !saved.notes) return fail("This chart is not available. It may have been removed.");
@@ -598,9 +603,12 @@ async function start() {
     $("chart").hidden = mode !== "chart";
     $("live").hidden = mode !== "live";
     setLive(mode === "live");
+    // On a low screen the notes and Play fit together only after scrolling.
+    if (mode === "live") $("live").querySelector(".controls").scrollIntoView({ block: "nearest" });
   };
   for (const button of $("modes").children) button.addEventListener("click", () => show(button.value));
   show("chart");
 }
 
+setUpBack();
 start();
