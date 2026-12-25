@@ -255,6 +255,8 @@ function liveView(chart, lanes, audio) {
   const byLane = lanes.map((_, i) => chart.notes.filter((n) => n.lane === i).map((n) => n.time));
   const holdsByLane = lanes.map((_, i) => chart.holds.filter((h) => h.lane === i));
   let time = start, speed = 4, playing = false, dragging = false, live = false, before = 0;
+  const units = lanes.reduce((sum, lane) => sum + lane.width / 16, 0);
+  document.body.style.setProperty("--units", units);
   let width = 0, height = 0, g, strip, x = [], w = [], left = 0, right = 0;
 
   function drawDensity() {
@@ -264,13 +266,15 @@ function liveView(chart, lanes, audio) {
     if (!strip || strip.wide !== wide || strip.tall !== tall || strip.scale !== scale) {
       const p = painter(picture, wide, tall, scale);
       // A wave: the more notes in a stretch of time, the taller its bar.
-      const count = Math.max(1, Math.floor(wide / 5)), size = wide / count, part = end / count;
+      const upright = tall > wide, long = upright ? tall : wide, across = upright ? wide : tall;
+      const count = Math.max(1, Math.floor(long / 5)), size = long / count, part = end / count;
       const amounts = Array.from({ length: count }, (_, i) =>
         after(chart.times, (i + 1) * part) - (i ? after(chart.times, i * part) : 0));
       const most = Math.max(...amounts);
       amounts.forEach((amount, i) => {
-        const high = Math.max(2, amount / most * (tall - 10));
-        box(p, i * size + 1, (tall - high) / 2, size - 2, high, heatColor(amount / most));
+        const high = Math.max(2, amount / most * (across - 10)), color = heatColor(amount / most);
+        if (upright) box(p, (wide - high) / 2, tall - (i + 1) * size + 1, high, size - 2, color);
+        else box(p, i * size + 1, (tall - high) / 2, size - 2, high, color);
       });
       strip = { wide, tall, scale, g: density.getContext("2d") };
       density.width = picture.width;
@@ -282,10 +286,18 @@ function liveView(chart, lanes, audio) {
     s.drawImage(picture, 0, 0);
     s.globalAlpha = 1;
     if (!live) return;
-    const done = Math.max(0, time / end) * density.width;
-    if (done >= 1) s.drawImage(picture, 0, 0, done, picture.height, 0, 0, done, picture.height);
+    const part = Math.max(0, time / end);
     s.fillStyle = "#fff";
-    s.fillRect(done - scale, 0, 2 * scale, density.height);
+    if (tall > wide) { // upright: from the bottom up, as the notes come from above
+      const done = part * density.height, y = density.height - done;
+      if (done >= 1) s.drawImage(picture, 0, y, picture.width, done, 0, y, picture.width, done);
+      s.fillRect(0, y - scale, density.width, 2 * scale);
+    } else {
+      const done = part * density.width;
+      if (done >= 1) s.drawImage(picture, 0, 0, done, picture.height, 0, 0, done, picture.height);
+      s.fillRect(done - scale, 0, 2 * scale, density.height);
+    }
+    density.setAttribute("aria-orientation", tall > wide ? "vertical" : "horizontal");
     density.setAttribute("aria-valuenow", String(Math.max(0, Math.round(time))));
     density.setAttribute("aria-valuetext", `${clock(Math.min(time, last))} of ${clock(last)}`);
   }
@@ -295,7 +307,6 @@ function liveView(chart, lanes, audio) {
       width = field.clientWidth;
       height = field.clientHeight;
       g = painter(field, width, height, Math.min(devicePixelRatio || 1, 2));
-      const units = lanes.reduce((sum, lane) => sum + lane.width / 16, 0);
       const unit = Math.min((width - 8) / units, 90);
       left = right = (width - units * unit) / 2;
       w = lanes.map((lane) => lane.width / 16 * unit);
@@ -474,7 +485,8 @@ function liveView(chart, lanes, audio) {
 
   const drag = (event) => {
     const area = density.getBoundingClientRect();
-    seek((event.clientX - area.left) / area.width * end);
+    seek((area.height > area.width ? (area.bottom - event.clientY) / area.height
+      : (event.clientX - area.left) / area.width) * end);
   };
   density.addEventListener("pointerdown", (event) => {
     if (!live) return;
@@ -528,6 +540,7 @@ function liveView(chart, lanes, audio) {
     play(false);
     density.setAttribute("role", on ? "slider" : "img");
     density.setAttribute("aria-label", on ? "Position in the chart" : "Notes per second over the whole chart");
+    if (!on) density.removeAttribute("aria-orientation");
     density.tabIndex = on ? 0 : -1;
     density.setAttribute("aria-valuemin", "0");
     density.setAttribute("aria-valuemax", String(Math.round(end)));
