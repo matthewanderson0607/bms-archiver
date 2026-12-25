@@ -576,7 +576,8 @@ async function start() {
   const title = titleOf(song);
   document.title = `${title} ${name} - BMS Archiver`;
   $("title").replaceWith(Object.assign(original("h1", "", title), { id: "title" }));
-  $("artist").replaceChildren(original("span", "", song.artist || "Unknown artist"));
+  $("artist").replaceChildren(original("span", "", song.artist || "Unknown artist"),
+    (song.events || []).map((event) => ` · ${event}`).join(""));
   setLevel($("level"), saved, difficulty);
   $("level").hidden = false;
   $("sample").hidden = !song.sample;
