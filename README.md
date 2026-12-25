@@ -6,7 +6,8 @@ unofficial, and all rights to the songs belong to their authors.
 Downloads use the original file link when there is one. Copies on Google Drive are private,
 and only offered for songs whose authors allow redistribution.
 
-The list in `data/library.json` is currently **sample data**. The first scan replaces it.
+The list in `data/library.json` is currently **sample data**, except for one real
+song, Luminaria by Lime. The first scan removes the sample songs.
 
 ## What you need
 

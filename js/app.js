@@ -190,7 +190,7 @@ function songItem({ song, low, high }) {
   // The value being sorted by comes first, so the order makes sense.
   if (sort.by === "level") sub.append(element("b", "", `Level ${formatRange(low, high)}`), " · ");
   if (sort.by === "bpm") sub.append(element("b", "", `${formatRange(song.bpmMin, song.bpmMax)} BPM`), " · ");
-  sub.append(original("span", "", song.artist || "Unknown artist"), ` · ${song.events.join(", ")}`);
+  sub.append(original("span", "", song.artist || "Unknown artist"), song.events.length ? ` · ${song.events.join(", ")}` : "");
   // Charts that disagree on the title leave it empty until it is reviewed.
   text.append(original("span", song.title ? "row-title" : "row-title unknown", name), sub);
   row.append(text, icon("down"));
