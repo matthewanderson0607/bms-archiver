@@ -405,7 +405,8 @@ function liveView(chart, lanes, audio) {
   }
 
   function placeMusic() {
-    if (music && music.readyState && time < audio.seconds) music.currentTime = time;
+    if (!music || !music.readyState || time >= audio.seconds) return;
+    if (Math.abs(music.currentTime - time) > .01) music.currentTime = time;
   }
 
   function dropMusic() {

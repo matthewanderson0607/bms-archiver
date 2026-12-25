@@ -79,6 +79,7 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
 
 ```sh
 python3 -m unittest discover -s tools/tests   # tests; no network needed
+python3 tools/stamp.py                        # after every change in css/ or js/
 python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 ```
 
@@ -106,6 +107,7 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 - `tools/scan.py`: packages to `data/library.json`, `data/charts/` and `review.csv`
 - `tools/upload.py`: zips songs, uploads them with rclone and shares the allowed ones
 - `tools/render_audio.py`: mixes the music of allowed songs into `data/audio/`
+- `tools/stamp.py`: marks the CSS and JavaScript links in the pages, so browsers load new versions
 - `tools/takedown.py`: removes the download, chart pages and music of a song and stops sharing its file
 - `tools/drive.py`: rclone and Drive sharing; `tools/permissions.py`: readme search
 - `tools/bms_notes.py`: notes and timing of a chart
