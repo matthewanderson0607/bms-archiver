@@ -9,12 +9,15 @@ author allows redistribution.
 - This project is independent. Never use data, song codes or code from the owner's older
   BMS sheet and app.
 - Current scope: website and scripts, with one real song, Luminaria. The website
-  is public on GitHub Pages from `main`. Do not download BMS packages or touch Google Drive. The owner runs scans and uploads on a Linux machine.
+  runs from the owner's home computer with `Caddyfile` and a tunnel, music included, and a copy is
+  public on GitHub Pages from `main`. BMS files are on Google Drive. Do not download BMS packages or touch Google Drive. The owner runs scans and uploads on a Linux machine.
 - Look at what exists before changing it. Do not overwrite the owner's work or data.
 - Never commit tokens, rclone configuration or BMS packages. Keep `.gitignore` covering them.
 - Never run an executable from a package. Treat all archives as untrusted.
 - Uploads are private. Only a file whose song has `mirror_ok: true` may be shared, one file at
   a time, as "Anyone with the link, Viewer". Never share a folder.
+- `Caddyfile` lists the public paths. Never serve the whole repository folder.
+- Never commit music, except Luminaria, which is in Git already.
 - `data/audio/SONG_ID.mp3` is public. `tools/render_audio.py` makes it only for songs with
   `audio_ok: true` in `data/overrides.json`, which needs the author's permission and the owner's
   decision. A takedown deletes it.
@@ -112,4 +115,5 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 - `tools/drive.py`: rclone and Drive sharing; `tools/permissions.py`: readme search
 - `tools/bms_notes.py`: notes and timing of a chart
 - `tools/bms_parser.py`, `tools/archives.py`, `tools/library.py`: shared code
-- `packages/`, `work/`, `review.csv`: local only, ignored by Git
+- `Caddyfile`: web server for the home computer
+- `packages/`, `work/`, `review.csv`, new files in `data/audio/`: local only, ignored by Git

@@ -179,8 +179,9 @@ one, and write where that is said in `permission_note`. Songs are skipped when d
 `--redo` to mix them again. A chart gets the music only if at least 90% of its sounds are the
 same, at the same time. `.bmson` songs are not supported yet.
 
-The files are public and stay in the Git history, and a GitHub Pages site may hold 1 GB, so add
-music to selected songs only.
+The music stays on this computer: Git ignores new files in `data/audio/`, and the home server in
+step 10 makes them public. Luminaria is the one exception in Git, from before this rule. On the
+copy of the website on GitHub Pages, the Live view of the other songs plays without music.
 
 ## 8. Remove a song on request
 
@@ -200,10 +201,52 @@ python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 Open <http://localhost:8000>. This simple server cannot jump to another place in the music, but
-GitHub Pages can. Then commit `data/library.json`, `data/charts/` and `data/audio/` (and
+GitHub Pages can. Then commit `data/library.json` and `data/charts/` (and
 `data/overrides.json` if you made one). This publishes the song details, links, permission notes,
 Drive file IDs, and the notes of every chart.
 
-GitHub Pages is not enabled yet. The repository must be public first, so that visitors can
-open GitHub Issues for removal requests. Then choose **Settings > Pages > Deploy from a
-branch**, then `main` and `/ (root)`.
+## 10. Run the website at home
+
+The website and its music are served from this computer. BMS files stay on Google Drive.
+
+```sh
+sudo apt install caddy
+sudo systemctl disable --now caddy    # the default service of the package is not used
+caddy run --config Caddyfile
+```
+
+Open <http://localhost:8080>. `Caddyfile` only serves the files of the website, never the
+packages, scripts or Git folder, and only to this computer. It must run in the repository folder.
+New songs and music appear at once, without a commit.
+
+To start it with the computer, save this as `~/.config/systemd/user/bms-archiver.service`, with
+the path of your repository:
+
+```ini
+[Service]
+WorkingDirectory=%h/bms-archiver
+ExecStart=/usr/bin/caddy run --config Caddyfile
+Restart=always
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user enable --now bms-archiver
+sudo loginctl enable-linger "$USER"    # keep it running without signing in
+```
+
+A tunnel then makes it public over HTTPS. Do not open a port on the router: that shows your home
+address. Choose one:
+
+- **Tailscale Funnel**: no domain needed; the address ends in `.ts.net`. Its speed is limited.
+  Install Tailscale, then run `tailscale funnel --bg 8080`.
+  See <https://tailscale.com/kb/1223/funnel>.
+- **Cloudflare Tunnel**: needs a domain on Cloudflare. Point the tunnel to
+  `http://localhost:8080`. Its terms restrict serving a disproportionate amount of large files,
+  so check them before adding a lot of music.
+  See <https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/>.
+
+The website is offline whenever this computer or its network is. The copy on GitHub Pages at
+<https://matthewanderson0607.github.io/bms-archiver/> updates from `main` after each push.
