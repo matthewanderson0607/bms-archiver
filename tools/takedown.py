@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Withdraw songs: remove their download and chart pages, and stop sharing their Drive files.
+"""Withdraw songs: remove their download, chart pages and music, and stop sharing their Drive files.
 
 The private copy stays on Drive. The decision is saved in data/overrides.json, so
 later scans and uploads keep it. Run the same command again if it fails.
@@ -29,7 +29,7 @@ def main(argv=None):
 
         for song_id in args.ids:
             fixes = overrides.setdefault(song_id, {})
-            fixes.update(direct_url=None, mirror_ok=False, chart_view=False)
+            fixes.update(direct_url=None, mirror_ok=False, chart_view=False, audio_ok=False)
             if args.note:
                 fixes["permission_note"] = args.note
             lib.apply_links(songs[song_id], songs[song_id], fixes)
@@ -41,6 +41,7 @@ def main(argv=None):
         lib.save_library(args.library, library)
         for song_id in args.ids:
             lib.chart_file(args.library, song_id).unlink(missing_ok=True)
+            lib.audio_file(args.library, song_id).unlink(missing_ok=True)
 
         sharing, failed = Sharing(args.remote), 0
         for song_id in args.ids:

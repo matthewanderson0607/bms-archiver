@@ -210,7 +210,10 @@ a.line { background: var(--control); }
 /* Live fills the rest of the screen. */
 .chart-page:has(#live:not([hidden])) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
 .chart-page main:has(#live:not([hidden])), #viewer:has(#live:not([hidden])), #live:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
-#now { margin: 0 .25rem .5rem; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.now { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2rem; margin: 0 0 .5rem .25rem; }
+.now .round { flex: none; background: var(--control); color: var(--ink); }
+#trouble { margin: 0 .25rem .5rem; }
+#now, #credit { margin: 0; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
 #field { flex: 1 1 20rem; min-height: 20rem; height: 20rem; cursor: pointer; touch-action: manipulation; }
 .controls { display: flex; align-items: center; gap: .5rem; width: 100%; max-width: 36rem; margin: .75rem auto 0; }
 .controls .primary { flex: 1; }

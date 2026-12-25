@@ -15,6 +15,9 @@ author allows redistribution.
 - Never run an executable from a package. Treat all archives as untrusted.
 - Uploads are private. Only a file whose song has `mirror_ok: true` may be shared, one file at
   a time, as "Anyone with the link, Viewer". Never share a folder.
+- `data/audio/SONG_ID.mp3` is public. `tools/render_audio.py` makes it only for songs with
+  `audio_ok: true` in `data/overrides.json`, which needs the author's permission and the owner's
+  decision. A takedown deletes it.
 - Only the owner sets `mirror_ok`, in `data/overrides.json`. Scripts never set it to true; the
   scan only reports redistribution statements from readme files in `review.csv`.
 - Never use `rclone link`: on Google Drive it ignores `--unlink` and turns sharing on.
@@ -66,7 +69,8 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
   in `js/chart.js`. Do not use those colors anywhere else.
 - "Chart" has one fixed layout and size: 36 beats per column, 26 px per beat, the lane and note
   sizes in `js/chart.js`. It does not adapt to the screen. Each column is its own canvas.
-- "Live" starts only after Play. There is no sound yet.
+- "Live" starts only after Play. Some songs have music, loaded at the first Play. The notes follow
+  the clock of the music, and "Music: …" names the author.
 - Google Sans (SIL Open Font License) is served from `fonts/`; Japanese and Korean use system
   fonts. Icons are inline, so the site loads nothing from other servers.
 - The look is related to the owner's older app, but no code was copied from it.
@@ -81,10 +85,12 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 ## Test set
 
 - Test every feature related to charts with the Luminaria package in `work/ref/` as well. Never
-  commit the package, its audio, or images from it.
-- The owner chose to publish the song's details and notes on the website, as the scan writes them:
-  its entry in `data/library.json` and `data/charts/f05634dc87d146c2.json`. No other data from the
-  package is committed. Its event is empty because the package does not name one.
+  commit the package, its sound files, or images from it.
+- The owner chose to publish the song's details, notes and mixed music on the website, as the
+  tools write them: its entry in `data/library.json`, `data/charts/f05634dc87d146c2.json` and
+  `data/audio/f05634dc87d146c2.mp3`. The author allows free songs, BMS included, to be used
+  non-commercially with credit to "Lime / Kankitsu" (<https://kanki2.net/#guidelines>), so the
+  website must stay non-commercial and keep that credit. No other data from the package is committed.
 - Figures to check against: Hyper 1272 notes, Another 1870 notes, BPM 197 to 227, and
   about 148 seconds of mixed audio.
 - Without the package those tests are skipped, not failed.
@@ -99,7 +105,8 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 - `js/common.js`: shared by both; `about.html`, `css/`, `fonts/`: rest of the website
 - `tools/scan.py`: packages to `data/library.json`, `data/charts/` and `review.csv`
 - `tools/upload.py`: zips songs, uploads them with rclone and shares the allowed ones
-- `tools/takedown.py`: removes the download and chart pages of a song and stops sharing its file
+- `tools/render_audio.py`: mixes the music of allowed songs into `data/audio/`
+- `tools/takedown.py`: removes the download, chart pages and music of a song and stops sharing its file
 - `tools/drive.py`: rclone and Drive sharing; `tools/permissions.py`: readme search
 - `tools/bms_notes.py`: notes and timing of a chart
 - `tools/bms_parser.py`, `tools/archives.py`, `tools/library.py`: shared code

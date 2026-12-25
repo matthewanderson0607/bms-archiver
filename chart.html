@@ -19,6 +19,8 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 </svg>
@@ -42,7 +44,14 @@
     <canvas id="density" class="stage"></canvas>
     <div id="chart" class="stage" tabindex="0" role="group" aria-label="Whole chart. Read each column from the bottom up, then go to the next column on the right."></div>
     <div id="live" hidden>
-      <p id="now"></p>
+      <div class="now">
+        <div>
+          <p id="now"></p>
+          <p id="credit" hidden></p>
+        </div>
+        <button id="sound" class="round" type="button" aria-label="Music" hidden></button>
+      </div>
+      <p id="trouble" role="status" hidden>The music could not be loaded. The chart plays without it.</p>
       <canvas id="field" class="stage" role="img" aria-label="Falling notes"></canvas>
       <div class="controls">
         <button id="play" class="button primary" type="button"></button>
