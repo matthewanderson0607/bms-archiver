@@ -292,7 +292,7 @@ function liveView(chart, lanes, audio) {
       height = field.clientHeight;
       g = painter(field, width, height, Math.min(devicePixelRatio || 1, 2));
       const units = lanes.reduce((sum, lane) => sum + lane.width / 16, 0);
-      const unit = Math.min((width - 28) / units, 58);
+      const unit = Math.min((width - 8) / units, 90);
       left = right = (width - units * unit) / 2;
       w = lanes.map((lane) => lane.width / 16 * unit);
       x = w.map((size) => (right += size) - size);
