@@ -74,14 +74,15 @@ class RenderTest(ToolTest):
     def charts(self):
         return json.loads((self.root / "charts" / f"{self.song['id']}.json").read_text("utf-8"))["charts"]
 
-    def test_only_with_permission(self):
+    def test_skipped_when_disabled(self):
+        self.override(self.song["id"], audio_ok=False)
         self.assertEqual(self.run_tool(render_audio), 0)
         self.assertFalse(self.audio.exists())
         with self.assertRaises(SystemExit):
             self.run_tool(render_audio, self.song["id"])
 
     def test_render_scan_and_takedown(self):
-        self.override(self.song["id"], audio_ok=True, audio_credit="Somebody")
+        self.override(self.song["id"], audio_credit="Somebody")
         self.assertEqual(self.run_tool(render_audio), 0)
         self.assertGreater(self.audio.stat().st_size, 10_000)
         self.assertEqual([c.get("audio") for c in self.charts()], [3.5, None])  # the other has another tempo
@@ -93,10 +94,12 @@ class RenderTest(ToolTest):
         self.assertFalse(self.audio.exists())
         self.scan()
         self.assertFalse(self.audio.exists())
+        self.assertEqual(self.run_tool(render_audio), 0)
+        self.assertFalse(self.audio.exists())
 
-    def test_withdrawn_permission(self):
-        self.override(self.song["id"], audio_ok=True)
-        self.run_tool(render_audio)
+    def test_default_render_and_disable(self):
+        self.assertEqual(self.run_tool(render_audio), 0)
+        self.assertTrue(self.audio.exists())
         self.override(self.song["id"], audio_ok=False)
         self.scan()
         self.assertFalse(self.audio.exists())

@@ -105,7 +105,7 @@ def write_chart_file(path, data):
 def save_chart_file(library_path, song, notes, fixes):
     """Write the notes of a song next to the library, or remove them if there are none."""
     path, audio = chart_file(library_path, song["id"]), audio_file(library_path, song["id"])
-    if not any(notes) or fixes.get("audio_ok") is not True:
+    if not any(notes) or fixes.get("audio_ok") is False:
         audio.unlink(missing_ok=True)
     if not any(notes):
         path.unlink(missing_ok=True)

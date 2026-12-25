@@ -35,7 +35,7 @@ service_account*.json
 *.ogg
 *.mp3
 *.flac
-# Music for the Live view, only of songs with audio_ok
+# Music for the Live view, unless audio_ok is false
 !/data/audio/*.mp3
 *.mp4
 *.wmv

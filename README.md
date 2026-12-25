@@ -130,7 +130,7 @@ These also go in `data/overrides.json`, next to any corrections:
 | `direct_url` | Original link that downloads the file itself; always preferred |
 | `official_url` | Page that presents the song; shown as "Official page" |
 | `mirror_ok` | `true` only if the author allows redistribution; makes the Drive copy public |
-| `audio_ok` | `true` only if the author allows the music on this website; see step 7 |
+| `audio_ok` | `false` skips and removes the music of a song in the Live view; `takedown.py` sets this |
 | `audio_credit` | Name shown as "Music: …" in the Live view, as the author asks; the artist if absent |
 | `chart_view` | `false` hides the chart pages of a song; `takedown.py` sets this |
 | `permission_note` | Where the permission comes from; public in the song list |
@@ -176,14 +176,13 @@ sudo apt install ffmpeg python3-numpy
 python3 tools/render_audio.py
 ```
 
-This mixes the sounds of each song with `"audio_ok": true` into `data/audio/SONG_ID.mp3`, about
-1.2 MB per minute. Only set `audio_ok` when the author allows the music on a website like this
-one, and write where that is said in `permission_note`. Songs are skipped when done before; use
-`--redo` to mix them again. A chart gets the music only if at least 90% of its sounds are the
-same, at the same time. `.bmson` songs are not supported yet.
+This mixes the sounds of each scanned song into `data/audio/SONG_ID.mp3`, about 1.2 MB per
+minute, skipping songs with `"audio_ok": false` in `data/overrides.json`. Songs are skipped when
+done before; use `--redo` to mix them again. A chart gets the music only if at least 90% of its
+sounds are the same, at the same time. `.bmson` songs are not supported yet.
 
-The files are public and stay in the Git history, and a GitHub Pages site may hold 1 GB, so add
-music to selected songs only.
+The files are public and stay in the Git history, and a GitHub Pages site may hold 1 GB. Set
+`"audio_ok": false` (or run `tools/takedown.py`) to remove a song's music.
 
 ## 8. Remove a song on request
 
