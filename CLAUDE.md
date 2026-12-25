@@ -11,16 +11,17 @@ author allows redistribution.
 - Current scope: website and scripts, with Luminaria and songs that the owner sends. The website
   is public on GitHub Pages from `main`. The owner runs scans and uploads on a Linux machine.
 - Claude may download a BMS package only from a Google Drive link that the owner sends in the chat.
-  Keep it in a folder that Git ignores, scan it with `--add`, then delete the downloaded copy. Never sign in to
-  the owner's Drive or change anything there, and never put such a link on the website.
+  Keep it in a folder that Git ignores, scan it with `--add`, render its music with
+  `tools/render_audio.py`, then delete the downloaded copy. Never sign in to the owner's Drive or
+  change anything there, and never put such a link on the website.
 - Look at what exists before changing it. Do not overwrite the owner's work or data.
 - Never commit tokens, rclone configuration or BMS packages. Keep `.gitignore` covering them.
 - Never run an executable from a package. Treat all archives as untrusted.
 - Uploads are private. Only a file whose song has `mirror_ok: true` may be shared, one file at
   a time, as "Anyone with the link, Viewer". Never share a folder.
-- `data/audio/SONG_ID.mp3` is public. `tools/render_audio.py` makes it only for songs with
-  `audio_ok: true` in `data/overrides.json`, which needs the author's permission and the owner's
-  decision. A takedown deletes it.
+- `data/audio/SONG_ID.mp3` is public. `tools/render_audio.py` makes it for every song unless
+  `audio_ok: false` is set in `data/overrides.json`. A takedown deletes it and sets
+  `audio_ok: false` so scans and renders do not bring it back.
 - Only the owner sets `mirror_ok`, in `data/overrides.json`. Scripts never set it to true; the
   scan only reports redistribution statements from readme files in `review.csv`.
 - Never use `rclone link`: on Google Drive it ignores `--unlink` and turns sharing on.
@@ -115,7 +116,7 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 - `js/common.js`: shared by both; `about.html`, `css/`, `fonts/`: rest of the website
 - `tools/scan.py`: packages to `data/library.json`, `data/charts/` and `review.csv`
 - `tools/upload.py`: zips songs, uploads them with rclone and shares the allowed ones
-- `tools/render_audio.py`: mixes the music of allowed songs into `data/audio/`
+- `tools/render_audio.py`: mixes the music of songs into `data/audio/` (unless `audio_ok: false`)
 - `tools/stamp.py`: marks the CSS and JavaScript links in the pages, so browsers load new versions
 - `tools/takedown.py`: removes the download, chart pages and music of a song and stops sharing its file
 - `tools/drive.py`: rclone and Drive sharing; `tools/permissions.py`: readme search

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Mix the sounds of scanned songs into one music file each, for the Live view.
 
-Only for songs with "audio_ok": true in data/overrides.json, because the music becomes
-public with the website. Writes data/audio/SONG_ID.mp3 and notes in data/charts/ which
-charts it fits. Needs ffmpeg and numpy. Run the same command again if it is interrupted.
+Only songs with "audio_ok": false in data/overrides.json are skipped (for example after a
+takedown). Writes data/audio/SONG_ID.mp3 and notes in data/charts/ which charts it fits.
+Needs ffmpeg and numpy. Run the same command again if it is interrupted.
 """
 import argparse
 import json
@@ -230,10 +230,10 @@ def main(argv=None):
         library, index = lib.load_library(args.library), lib.load_index(args.work)
         overrides = lib.load_overrides(args.overrides)
         songs = {s["id"]: s for s in library["songs"]}
-        allowed = {i for i in songs if overrides.get(i, {}).get("audio_ok") is True}
+        allowed = {i for i in songs if overrides.get(i, {}).get("audio_ok") is not False}
         refused = [i for i in args.ids if i not in allowed]
         if refused:
-            parser.error('unknown, or without "audio_ok": true in the overrides: ' + ", ".join(refused))
+            parser.error('unknown, or with "audio_ok": false in the overrides: ' + ", ".join(refused))
         for song_id in args.ids or sorted(allowed):
             song, target = songs[song_id], lib.audio_file(args.library, song_id)
             name = f"{song['title']} [{song_id}]"
@@ -260,7 +260,7 @@ def main(argv=None):
                 chart.pop("audio", None)
                 if fit and chart["notes"]:
                     chart["audio"] = round(seconds, 2)
-            lib.write_chart_file(path, {**saved, "credit": overrides[song_id].get("audio_credit")})
+            lib.write_chart_file(path, {**saved, "credit": overrides.get(song_id, {}).get("audio_credit")})
             print(f"{name}: {int(seconds // 60)}:{int(seconds % 60):02d}, {target.stat().st_size / 1e6:.1f} MB, "
                   f"fits {sum(fits)} of {len(fits)} charts"
                   + (f"; {len(missing)} sounds missing: " + ", ".join(missing[:5]) if missing else ""))
