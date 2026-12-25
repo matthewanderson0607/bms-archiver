@@ -111,7 +111,7 @@ def save_chart_file(library_path, song, notes, fixes):
         path.unlink(missing_ok=True)
         return
     head = {"version": 1, "sample": song["id"].startswith("sample-"),
-            **{k: song[k] for k in ("id", "title", "subtitle", "artist")}}
+            **{k: song[k] for k in ("id", "title", "subtitle", "artist", "events")}}
     charts = [{**{k: chart.get(k) for k in CHART_PAGE_FIELDS}, **(data or {})}
               for chart, data in zip(song["charts"], notes)]
     if audio.exists() and path.exists():

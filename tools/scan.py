@@ -239,7 +239,6 @@ def scan_event(event, library, index, overrides, library_path):
             playable = [None] * len(playable)
             for chart in song["charts"]:
                 chart["notes"] = None
-        lib.save_chart_file(library_path, song, playable, fixes)
 
         old = songs.get(song_id)
         others = [e for e in old["events"] if e != event.name] if old else []
@@ -261,6 +260,7 @@ def scan_event(event, library, index, overrides, library_path):
             "charts": song["charts"],
         }
         lib.apply_links(songs[song_id], old, fixes)
+        lib.save_chart_file(library_path, songs[song_id], playable, fixes)
         entry = index.setdefault(song_id, {})
         if not (others and "source" in entry and Path(entry["source"]).is_dir()):
             entry["source"] = str(folder.absolute())
@@ -275,6 +275,10 @@ def scan_event(event, library, index, overrides, library_path):
             event.note("", "source_missing", "has links but was not found now; kept", song=song_id)
         elif len(song["events"]) > 1:
             song["events"].remove(event.name)
+            path = lib.chart_file(library_path, song_id)
+            if path.exists():
+                saved = json.loads(path.read_text("utf-8"))
+                lib.write_chart_file(path, {**saved, "events": song["events"]})
         else:
             del songs[song_id]
             index.pop(song_id, None)

@@ -140,6 +140,7 @@ class ChartFileTest(ToolTest):
         self.assertEqual([c["notes"] for c in song["charts"]], [2, None])
         self.assertEqual([c["notes"] for c in saved["charts"]], [2, None])
         self.assertEqual((saved["title"], saved["sample"]), ("テスト曲", False))
+        self.assertEqual(saved["events"], song["events"])
         self.assertIn(("notes", "b.bms"), {(r["code"], r["file"]) for r in self.review()})
         for path in (self.event / "Song").iterdir():
             path.unlink()
