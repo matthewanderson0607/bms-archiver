@@ -56,7 +56,8 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
 - Sorting by title, level or BPM; tapping the active one reverses it.
 - Search pill, a scrolling row of filter chips, and a filter sheet that rises from the bottom.
 - Everything else is black and white. Do not draw the key lanes.
-- System fonts and inline icons only, so the site loads nothing from other servers.
+- Google Sans (SIL Open Font License) is served from `fonts/`; Japanese and Korean use system
+  fonts. Icons are inline, so the site loads nothing from other servers.
 - The look is related to the owner's older app, but no code was copied from it.
 
 ## Commands
@@ -68,7 +69,7 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 
 ## Layout
 
-- `index.html`, `about.html`, `css/`, `js/`: website, reads `data/library.json`
+- `index.html`, `about.html`, `css/`, `js/`, `fonts/`: website, reads `data/library.json`
 - `tools/scan.py`: packages to `data/library.json` and `review.csv`
 - `tools/upload.py`: zips songs, uploads them with rclone and shares the allowed ones
 - `tools/takedown.py`: removes the download of a song and stops sharing its file
