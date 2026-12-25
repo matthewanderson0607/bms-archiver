@@ -72,6 +72,8 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
 - "Live" gives the notes as much height as it can. Title and facts are hidden there, and the
   position bar, music credit and buttons sit at the bottom. On a phone, the drawing area of both
   views goes edge to edge.
+- From 65rem wide, Live has the notes and an upright wave on the left, and the title, facts, buttons
+  and keyboard shortcuts in a column on the right. Chart uses the full width of the window.
 - The density bar is a wave: the more notes in a stretch of time, the taller its bar.
 - "Live" starts only after Play. Some songs have music, loaded at the first Play. The notes follow
   the clock of the music, and "Music: …" names the author.
