@@ -8,10 +8,10 @@ author allows redistribution.
 
 - This project is independent. Never use data, song codes or code from the owner's older
   BMS sheet and app.
-- Current scope: website and scripts, with one real song, Luminaria. The website
+- Current scope: website and scripts, with Luminaria and songs that the owner sends. The website
   is public on GitHub Pages from `main`. The owner runs scans and uploads on a Linux machine.
 - Claude may download a BMS package only from a Google Drive link that the owner sends in the chat.
-  Keep it in a folder that Git ignores, scan it, then delete the downloaded copy. Never sign in to
+  Keep it in a folder that Git ignores, scan it with `--add`, then delete the downloaded copy. Never sign in to
   the owner's Drive or change anything there, and never put such a link on the website.
 - Look at what exists before changing it. Do not overwrite the owner's work or data.
 - Never commit tokens, rclone configuration or BMS packages. Keep `.gitignore` covering them.

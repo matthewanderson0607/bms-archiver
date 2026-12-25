@@ -354,6 +354,18 @@ class ScanTest(ToolTest):
         path.write_text("Try the MIRROR option!", "utf-8")
         self.assertEqual(permissions.find_statements(path), [])
 
+    def test_add_keeps_songs_without_packages(self):
+        with zipfile.ZipFile(self.event / "one.zip", "w") as out:
+            out.writestr("a.bms", bms(title="One"))
+        self.scan()
+        (self.event / "one.zip").unlink()
+        with zipfile.ZipFile(self.event / "two.zip", "w") as out:
+            out.writestr("a.bms", bms(title="Two"))
+        self.assertEqual({s["title"] for s in self.scan("--add")}, {"One", "Two"})
+        self.assertEqual(len(list((self.root / "charts").iterdir())), 2)
+        self.assertEqual([s["title"] for s in self.scan()], ["Two"])
+        self.assertEqual(len(list((self.root / "charts").iterdir())), 1)
+
     def test_owner_links_survive_scans(self):
         (self.event / "song").mkdir()
         (self.event / "song" / "a.bms").write_bytes(bms())
