@@ -1,0 +1,94 @@
+:root {
+  --bg: #f3f5f8;
+  --field: #fff;
+  --ink: #161a22;
+  --muted: #586172;
+  --line: #d3d9e2;
+  --border: #7f8999;
+  --blue: #2456d6;
+  --on-blue: #fff;
+  --red: #cf3341;
+  --white-key: #a3acba;
+  --notice: #fbe9b7;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP",
+    "Noto Sans JP", "Yu Gothic UI", Meiryo, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b;
+    --field: #1b2029;
+    --ink: #e9edf4;
+    --muted: #9ea8b9;
+    --line: #2b323e;
+    --border: #6d788a;
+    --blue: #8fb0ff;
+    --on-blue: #0d1630;
+    --red: #f0616d;
+    --white-key: #cfd6e1;
+    --notice: #43381a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0 auto;
+  max-width: 60rem;
+  padding: 0 1rem 3rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.45 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+h1 { margin: 1rem 0 .5rem; font-size: 1.25rem; line-height: 1.2; }
+.notice { margin: 0 0 .5rem; padding: .5rem .75rem; background: var(--notice); border-radius: .375rem; font-size: .9rem; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+form { position: sticky; top: 0; z-index: 1; margin: 0 -1rem; padding: .5rem 1rem 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+form:has(#panel[open]) { position: static; } /* open filters would cover a phone screen */
+input, select, button { font: inherit; color: inherit; min-height: 2.75rem; }
+input, select { width: 100%; min-width: 0; padding: .4rem .75rem; background: var(--field); border: 1px solid var(--border); border-radius: .375rem; }
+input::placeholder { color: var(--muted); opacity: 1; }
+button { padding: .4rem 1rem; background: none; border: 1px solid var(--border); border-radius: .375rem; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+summary { padding: .65rem 0; font-weight: 600; cursor: pointer; }
+#active { color: var(--blue); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem 1rem; padding: .25rem 0 1rem; }
+.fields label, legend { font-size: .9rem; color: var(--muted); }
+.fields select { display: block; margin-top: .25rem; font-size: 1rem; color: var(--ink); }
+fieldset { display: flex; align-items: center; gap: .35rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0 0 .25rem; }
+fieldset input { padding: .4rem .5rem; }
+.fields button { grid-column: 1 / -1; }
+
+#status { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
+ul { list-style: none; margin: 0; padding: 0; }
+#songs > li { display: grid; gap: .6rem 1.5rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+#songs > li > div { min-width: 0; overflow-wrap: anywhere; }
+h2 { margin: 0; font-size: 1.125rem; line-height: 1.35; }
+.subtitle { font-weight: 400; color: var(--muted); font-size: .95rem; }
+.artist { margin: .1rem 0; }
+.facts { margin: 0; color: var(--muted); font-size: .9rem; }
+.facts span:not(:last-child)::after { content: " · "; }
+.unknown { font-style: italic; color: var(--muted); }
+
+/* Each key mode is drawn as its lanes: scratch red, then white and blue keys. */
+.charts { display: flex; flex-wrap: wrap; gap: .3rem 1.25rem; margin-top: .5rem; font-size: .95rem; }
+.charts li { display: flex; align-items: center; gap: .45rem; }
+.lanes { display: flex; gap: 1px; height: .95rem; }
+.lanes i { width: 3px; background: var(--white-key); }
+.lanes .b { background: var(--blue); }
+.lanes .s { width: 5px; background: var(--red); }
+.lanes .gap { width: 2px; background: none; }
+.levels { font-variant-numeric: tabular-nums; font-weight: 600; word-spacing: .3em; }
+
+.download { display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .4rem 1rem; border-radius: .375rem; background: var(--blue); color: var(--on-blue); font-weight: 600; text-decoration: none; }
+.download small { margin-left: .5rem; font-size: .85rem; font-weight: 400; }
+.download:hover { text-decoration: underline; }
+.unavailable { margin: 0; color: var(--muted); font-size: .9rem; }
+#more { display: block; width: 100%; margin-top: 1rem; }
+
+@media (min-width: 44rem) {
+  .fields { grid-template-columns: repeat(4, 1fr); }
+  #songs > li { grid-template-columns: 1fr 12rem; align-items: center; }
+  .unavailable { text-align: center; }
+}

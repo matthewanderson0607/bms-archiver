@@ -1,0 +1,182 @@
+"use strict";
+
+const PAGE_SIZE = 50;
+const FIELDS = ["q", "event", "keys", "bpmMin", "bpmMax", "levelMin", "levelMax"];
+const $ = (id) => document.getElementById(id);
+let songs = [];
+let matches = [];
+let shown = 0;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Text in its original language: lang="" stops it being treated as English.
+function original(tag, className, text) {
+  const node = element(tag, className, text);
+  node.lang = "";
+  return node;
+}
+
+// Full-width and half-width forms, and upper and lower case, count as the same.
+const normalize = (text) => text.normalize("NFKC").toLowerCase();
+
+function prepare(song) {
+  const parts = [song, ...song.charts].flatMap((s) => [s.title, s.subtitle, s.artist, s.genre]);
+  song.searchText = normalize([...new Set(parts.filter(Boolean))].join("\n"));
+}
+
+function readFilters() {
+  const filters = { words: normalize($("q").value).split(/\s+/).filter(Boolean), event: $("event").value };
+  for (const id of FIELDS.slice(2)) filters[id] = $(id).value === "" ? null : Number($(id).value);
+  return filters;
+}
+
+// One chart has to meet the key, level and BPM filters together.
+function chartMatches(chart, f) {
+  if (f.keys !== null && chart.keys !== f.keys) return false;
+  if (f.levelMin !== null && (chart.level === null || chart.level < f.levelMin)) return false;
+  if (f.levelMax !== null && (chart.level === null || chart.level > f.levelMax)) return false;
+  if (f.bpmMin !== null && (chart.bpmMax === null || chart.bpmMax < f.bpmMin)) return false;
+  if (f.bpmMax !== null && (chart.bpmMin === null || chart.bpmMin > f.bpmMax)) return false;
+  return true;
+}
+
+function songMatches(song, f) {
+  return (!f.event || song.events.includes(f.event))
+    && f.words.every((word) => song.searchText.includes(word))
+    && song.charts.some((chart) => chartMatches(chart, f));
+}
+
+function lanePattern(keys) {
+  const side = { 5: "wbwbw", 7: "wbwbwbw" };
+  if (side[keys]) return "s" + side[keys];
+  if (side[keys / 2]) return "s" + side[keys / 2] + "-" + side[keys / 2] + "s";
+  return keys === 9 ? "wbwbwbwbw" : "";
+}
+
+function chartGroup(keys, charts) {
+  const item = element("li");
+  const lanes = element("span", "lanes");
+  lanes.setAttribute("aria-hidden", "true");
+  for (const lane of lanePattern(keys)) lanes.append(element("i", lane === "-" ? "gap" : lane));
+  const levels = charts.map((c) => c.level).sort((a, b) => (a ?? Infinity) - (b ?? Infinity));
+  item.append(lanes, element("span", "", keys === null ? "Unknown keys" : `${keys} keys`));
+  const label = element("span", "levels", levels.map((level) => level ?? "?").join(" "));
+  label.setAttribute("aria-label", "levels " + levels.map((level) => level ?? "unknown").join(", "));
+  label.setAttribute("role", "text");
+  item.append(label);
+  return item;
+}
+
+function formatSize(bytes) {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${Math.max(0.1, bytes / 1e6).toFixed(1)} MB`;
+}
+
+function downloadControl(song, name) {
+  const id = song.drive && song.drive.fileId;
+  if (!id || !/^[\w-]+$/.test(id)) return element("p", "unavailable", "Not available yet");
+  const link = element("a", "download", "Download");
+  link.href = `https://drive.google.com/file/d/${id}/view`;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.append(element("small", "", formatSize(song.drive.size)));
+  link.setAttribute("aria-label", `Download ${name}, ${formatSize(song.drive.size)}, opens Google Drive`);
+  return link;
+}
+
+function songItem(song) {
+  const item = element("li");
+  const info = element("div");
+  // Charts that disagree on the title leave it empty until it is reviewed.
+  const name = song.title || (song.charts.find((c) => c.title) || {}).title || "Unknown title";
+  const heading = original("h2", song.title ? "" : "unknown", name);
+  if (song.subtitle) heading.append(" ", original("span", "subtitle", song.subtitle));
+  info.append(heading, original("p", song.artist ? "artist" : "artist unknown", song.artist || "Unknown artist"));
+
+  const facts = element("p", "facts");
+  if (song.genre) facts.append(original("span", "", song.genre));
+  if (song.bpmMin !== null) {
+    const range = song.bpmMin === song.bpmMax ? song.bpmMin : `${song.bpmMin}–${song.bpmMax}`;
+    facts.append(element("span", "", `${range} BPM`));
+  }
+  facts.append(element("span", "", song.events.join(", ")));
+  info.append(facts);
+
+  const charts = element("ul", "charts");
+  const modes = [...new Set(song.charts.map((c) => c.keys))].sort((a, b) => (a ?? 999) - (b ?? 999));
+  for (const keys of modes) charts.append(chartGroup(keys, song.charts.filter((c) => c.keys === keys)));
+  info.append(charts);
+  item.append(info, downloadControl(song, name));
+  return item;
+}
+
+function showMore() {
+  const next = matches.slice(shown, shown + PAGE_SIZE);
+  $("songs").append(...next.map(songItem));
+  shown += next.length;
+  $("more").hidden = shown >= matches.length;
+}
+
+function update() {
+  const filters = readFilters();
+  matches = songs.filter((song) => songMatches(song, filters));
+  shown = 0;
+  $("songs").replaceChildren();
+  showMore();
+
+  const active = FIELDS.slice(1).filter((id) => $(id).value !== "").length;
+  $("active").textContent = active ? ` (${active} on)` : "";
+  $("status").textContent = matches.length
+    ? `${matches.length} of ${songs.length} songs`
+    : songs.length ? "No songs match. Try fewer words or clear the filters." : "The library is empty.";
+
+  const query = new URLSearchParams();
+  for (const id of FIELDS) if ($(id).value) query.set(id, $(id).value);
+  history.replaceState(null, "", query.size ? `?${query}` : location.pathname);
+}
+
+function fillSelect(select, values, label) {
+  for (const value of values) select.append(new Option(label(value), value));
+}
+
+async function start() {
+  try {
+    const response = await fetch("data/library.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const library = await response.json();
+    songs = library.songs;
+    songs.forEach(prepare);
+    $("sample").hidden = !library.sample;
+  } catch (error) {
+    console.error(error);
+    $("status").textContent = "The song list could not be loaded. Check your connection and reload the page.";
+    return;
+  }
+  fillSelect($("event"), [...new Set(songs.flatMap((s) => s.events))].sort(), (event) => event);
+  const keys = new Set(songs.flatMap((s) => s.charts.map((c) => c.keys)).filter((k) => k !== null));
+  fillSelect($("keys"), [...keys].sort((a, b) => a - b), (key) => `${key} keys`);
+
+  const query = new URLSearchParams(location.search);
+  for (const id of FIELDS) if (query.has(id)) $(id).value = query.get(id);
+  if (!$("event").value) $("event").value = ""; // an unknown event in the address
+  if (!$("keys").value) $("keys").value = "";
+
+  let timer;
+  $("filters").addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(update, 120);
+  });
+  $("filters").addEventListener("reset", () => setTimeout(update));
+  $("filters").addEventListener("submit", (event) => {
+    event.preventDefault();
+    document.activeElement.blur(); // closes the phone keyboard
+  });
+  $("more").addEventListener("click", showMore);
+  update();
+}
+
+start();
