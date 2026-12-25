@@ -207,8 +207,11 @@ def _same_song_key(song):
                  for f in ("title", "artist"))
 
 
-def scan_event(event, library, index, overrides, library_path):
-    """Merge one event into the library and index. Songs from other events are kept."""
+def scan_event(event, library, index, overrides, library_path, add=False):
+    """Merge one event into the library and index. Songs from other events are kept.
+
+    With `add`, so are the songs of this event that are no longer in the packages.
+    """
     songs = {s["id"]: s for s in library["songs"]}
     previous = {i for i, s in songs.items() if event.name in s["events"]}
     owners = {}
@@ -269,7 +272,7 @@ def scan_event(event, library, index, overrides, library_path):
             owners.setdefault(digest, set()).add(song_id)
         names.setdefault(_same_song_key(song), set()).add(song_id)
 
-    for song_id in previous - set(seen):
+    for song_id in set() if add else previous - set(seen):
         song = songs[song_id]
         if song["drive_file_id"] or song["direct_url"] or song["official_url"]:
             event.note("", "source_missing", "has links but was not found now; kept", song=song_id)
@@ -308,6 +311,8 @@ def main(argv=None):
     parser.add_argument("--packages", type=Path, default=lib.ROOT / "packages",
                         help="folder with one subfolder per event (default: packages/)")
     parser.add_argument("--event", action="append", help="only scan this event (repeatable)")
+    parser.add_argument("--add", action="store_true",
+                        help="keep songs whose packages are gone (default: remove those without links)")
     parser.add_argument("--review", type=Path, default=lib.ROOT / "review.csv")
     lib.add_common_arguments(parser)
     args = parser.parse_args(argv)
@@ -331,7 +336,7 @@ def main(argv=None):
         for folder in events:
             print(f"Scanning {folder.name}", flush=True)
             event = EventScan(folder.name, folder, args.work)
-            count = scan_event(event, library, index, overrides, args.library)
+            count = scan_event(event, library, index, overrides, args.library, args.add)
             review = [r for r in load_review(args.review) if r["event"] != folder.name]
             # Saved after each event, so an interruption loses little.
             save_review(args.review, review + event.rows)

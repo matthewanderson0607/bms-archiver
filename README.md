@@ -54,7 +54,10 @@ to the scan, and the same `--work` to the upload.
 ```sh
 python3 tools/scan.py                    # every event
 python3 tools/scan.py --event BOFXVII    # one event; the others are kept
+python3 tools/scan.py --add              # keep songs whose packages are no longer there
 ```
+
+Without `--add`, a song that is no longer in the packages and has no links leaves the list.
 
 This extracts songs to `work/`, reads their charts and writes `data/library.json` and
 `review.csv`. Your packages are not changed, and programs inside them are never run.
