@@ -16,12 +16,25 @@ function element(tag, className, text) {
   return node;
 }
 
-// Text in its original language: lang="" stops it being treated as English.
+// Text in its original language. Kana and Hangul pick the matching font; otherwise
+// lang="" only stops the text being treated as English.
 function original(tag, className, text) {
   const node = element(tag, className, text);
-  node.lang = "";
+  node.lang = /[\u3040-\u30ff]/.test(text) ? "ja" : /[\uac00-\ud7a3]/.test(text) ? "ko" : "";
   return node;
 }
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  return svg;
+}
+
+const countSongs = (count) => `${count} ${count === 1 ? "song" : "songs"}`;
 
 // Full-width and half-width forms, and upper and lower case, count as the same.
 const normalize = (text) => text.normalize("NFKC").toLowerCase();
@@ -96,7 +109,8 @@ function songActions(song, name) {
   const source = downloadSource(song);
   const official = webAddress(song.official_url);
   if (source) {
-    const link = element("a", "button download", "Download");
+    const link = element("a", "button primary");
+    link.append(icon("download"), "Download");
     link.href = source.url;
     link.rel = "noreferrer";
     const size = source.drive && song.size ? formatSize(song.size) : "";
@@ -152,6 +166,53 @@ function showMore() {
   $("more").hidden = shown >= matches.length;
 }
 
+function clearFields(ids) {
+  for (const id of ids) $(id).value = "";
+  update();
+}
+
+function rangeText(name, min, max) {
+  if (min && max) return min === max ? `${name} ${min}` : `${name} ${min}–${max}`;
+  if (min) return `${name} ${min}+`;
+  return max ? `${name} up to ${max}` : "";
+}
+
+// Filters set in the sheet stay visible as chips; tapping one removes it.
+function drawChips() {
+  const active = [
+    [$("event").value, ["event"]],
+    [rangeText("BPM", $("bpmMin").value, $("bpmMax").value), ["bpmMin", "bpmMax"]],
+    [rangeText("Level", $("levelMin").value, $("levelMax").value), ["levelMin", "levelMax"]],
+  ];
+  $("active").replaceChildren(...active.filter(([text]) => text).map(([text, ids]) => {
+    const chip = element("button", "chip on", text);
+    chip.type = "button";
+    chip.append(icon("close"));
+    chip.setAttribute("aria-label", `Remove filter: ${text}`);
+    chip.addEventListener("click", () => {
+      clearFields(ids);
+      $("open-filters").focus();
+    });
+    return chip;
+  }));
+  for (const chip of $("quick-keys").children) {
+    chip.setAttribute("aria-pressed", String(chip.value === $("keys").value));
+  }
+}
+
+function drawKeyChips(keys) {
+  $("quick-keys").append(...keys.map((key) => {
+    const chip = element("button", "chip", `${key} keys`);
+    chip.type = "button";
+    chip.value = key;
+    chip.addEventListener("click", () => {
+      $("keys").value = $("keys").value === chip.value ? "" : chip.value;
+      update();
+    });
+    return chip;
+  }));
+}
+
 function update() {
   const filters = readFilters();
   matches = songs.filter((song) => songMatches(song, filters));
@@ -159,10 +220,13 @@ function update() {
   $("songs").replaceChildren();
   showMore();
 
-  const active = FIELDS.slice(1).filter((id) => $(id).value !== "").length;
-  $("active").textContent = active ? ` (${active} on)` : "";
+  const filtered = FIELDS.some((id) => $(id).value !== "");
+  drawChips();
+  $("clear-filters").disabled = !FIELDS.slice(1).some((id) => $(id).value !== "");
+  $("show-results").textContent = matches.length ? `Show ${countSongs(matches.length)}` : "No songs match";
+  $("clear-all").hidden = matches.length > 0 || !filtered;
   $("status").textContent = matches.length
-    ? `${matches.length} of ${songs.length} songs`
+    ? (filtered ? `${matches.length} of ${countSongs(songs.length)}` : countSongs(songs.length))
     : songs.length ? "No songs match. Try fewer words or clear the filters." : "The library is empty.";
 
   const query = new URLSearchParams();
@@ -188,8 +252,10 @@ async function start() {
     return;
   }
   fillSelect($("event"), [...new Set(songs.flatMap((s) => s.events))].sort(), (event) => event);
-  const keys = new Set(songs.flatMap((s) => s.charts.map((c) => c.keys)).filter((k) => k !== null));
-  fillSelect($("keys"), [...keys].sort((a, b) => a - b), (key) => `${key} keys`);
+  const keys = [...new Set(songs.flatMap((s) => s.charts.map((c) => c.keys)))]
+    .filter((key) => key !== null).sort((a, b) => a - b);
+  fillSelect($("keys"), keys, (key) => `${key} keys`);
+  drawKeyChips(keys);
 
   const query = new URLSearchParams(location.search);
   for (const id of FIELDS) if (query.has(id)) $(id).value = query.get(id);
@@ -201,11 +267,20 @@ async function start() {
     clearTimeout(timer);
     timer = setTimeout(update, 120);
   });
-  $("filters").addEventListener("reset", () => setTimeout(update));
   $("filters").addEventListener("submit", (event) => {
     event.preventDefault();
+    clearTimeout(timer);
+    update();
+    $("sheet").close();
     document.activeElement.blur(); // closes the phone keyboard
   });
+  $("open-filters").addEventListener("click", () => $("sheet").showModal());
+  $("close-filters").addEventListener("click", () => $("sheet").close());
+  $("sheet").addEventListener("click", (event) => {
+    if (event.target === $("sheet")) $("sheet").close(); // the area around the sheet
+  });
+  $("clear-filters").addEventListener("click", () => clearFields(FIELDS.slice(1)));
+  $("clear-all").addEventListener("click", () => clearFields(FIELDS));
   $("more").addEventListener("click", showMore);
   update();
 }
