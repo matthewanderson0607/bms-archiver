@@ -90,7 +90,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .button.primary { background: var(--primary); color: var(--on-primary); }
 .button:disabled { opacity: .5; cursor: default; }
 .button.text { background: none; color: var(--primary); padding: 0 .75rem; }
-.button small { font-size: .85rem; font-weight: 400; }
 .round { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border-radius: 1.5rem; color: var(--muted); }
 @media (hover: hover) {
   .button:hover, .chip:hover, .round:hover { background-image: linear-gradient(#8883, #8883); }
@@ -119,56 +118,54 @@ legend { padding: 0 0 .375rem; }
   dialog { margin: auto; border-radius: 1.75rem; }
 }
 
-/* Songs: one compact row each, with levels in a column that is easy to scan */
+/* Songs: compact rows that open in place to list their charts */
 .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .5rem; min-height: 2.75rem; padding: 0 .25rem; }
 #status { margin: 0; color: var(--muted); font-size: .9rem; }
 #sorts { display: flex; margin-right: -.5rem; }
 #sorts button { display: inline-flex; align-items: center; gap: .125rem; min-height: 2.75rem; padding: 0 .625rem; border-radius: .75rem; color: var(--muted); font-size: .9rem; font-weight: 500; }
 #sorts [aria-pressed=true] { color: var(--primary); font-weight: 700; }
 #sorts .icon { width: 1rem; height: 1rem; stroke-width: 2.5; transition: transform .25s var(--ease); }
-#sorts .down .icon { transform: rotate(180deg); }
-#songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0 2rem; }
-#songs > li { display: flex; align-items: center; gap: .25rem; min-width: 0; }
-.row { display: flex; flex: 1; align-items: center; gap: .75rem; min-width: 0; min-height: 4.5rem; margin-left: -.5rem; padding: .5rem .25rem .5rem .75rem; border-radius: 1rem; text-align: left; }
-.row:active { background: var(--card); }
+#sorts .up .icon { transform: rotate(180deg); }
+#songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: 0 1.5rem; margin: 0 -.5rem; }
+#songs > li { min-width: 0; border-radius: 1.25rem; }
+#songs > .open { margin: .25rem 0; background: var(--card); }
+.song { display: flex; align-items: center; }
+.row { display: flex; flex: 1; align-items: center; gap: .625rem; min-width: 0; min-height: 4.5rem; padding: .5rem .5rem .5rem .75rem; border-radius: 1.25rem; text-align: left; }
 .row-text { flex: 1; min-width: 0; }
 .row-title, .row-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-title { font-size: 1.0625rem; font-weight: 500; }
 .row-sub { color: var(--muted); font-size: .875rem; }
-.level { flex: none; width: 4.75rem; text-align: center; }
-.level b { display: block; font-size: 1.375rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.level small { display: block; color: var(--muted); font-size: .8rem; }
-.quick { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 3.5rem; min-height: 3.5rem; margin-right: -.5rem; border-radius: 1rem; color: var(--muted); text-decoration: none; }
+[aria-expanded=true] :is(.row-title, .row-sub) { white-space: normal; overflow-wrap: anywhere; }
+.level { flex: none; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.row > .icon { color: var(--muted); stroke-width: 2.5; transition: transform .25s var(--ease); }
+[aria-expanded=true] > .icon { transform: rotate(180deg); }
+.quick { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 3.5rem; min-height: 3.5rem; border-radius: 1rem; color: var(--muted); text-decoration: none; }
 .quick.primary { color: var(--primary); }
 .quick .icon { width: 1.5rem; height: 1.5rem; }
 .quick small { font-size: .75rem; white-space: nowrap; }
 @media (hover: hover) {
-  .row:hover, a.quick:hover, #sorts button:hover { background: var(--card); }
+  #songs > :not(.open) .row:hover, a.quick:hover, #sorts button:hover { background: var(--card); }
 }
-.subtitle { color: var(--muted); font-size: 1rem; font-weight: 400; }
 .unknown { color: var(--muted); font-style: italic; }
 
-/* Song details */
-#song .sheet-head { align-items: flex-start; gap: .5rem; }
-#song h2 { padding-top: .5rem; line-height: 1.3; overflow-wrap: anywhere; }
-#song-body { padding: .5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom)); }
-.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .375rem 1.25rem; margin: 0; }
-.facts dt { color: var(--muted); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
+.details { padding: 0 .75rem 1rem; }
+.facts { margin: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.facts span:not(:last-child)::after { content: " · "; }
+.details .button { margin-top: .75rem; }
 
 /* Each key mode is drawn as its lanes: red scratch, then white and blue keys. */
-.charts { display: flex; flex-wrap: wrap; gap: .375rem 1.25rem; margin: 1.25rem 0; }
-.charts li { display: flex; align-items: center; gap: .5rem; }
+.charts { margin: .5rem 0 0; }
+.charts li { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; border-top: 1px solid var(--soft-line); }
+.chart-name { flex: 1; min-width: 0; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.charts b { min-width: 3rem; text-align: center; font-size: 1.375rem; font-variant-numeric: tabular-nums; }
 .lanes { display: flex; gap: 1px; height: 1.375rem; padding: 2px; border-radius: 4px; background: var(--lane-bed); }
 .lanes:empty { display: none; }
 .lanes i { width: 3px; background: var(--lane-white); }
 .lanes .b { background: var(--lane-blue); }
 .lanes .s { width: 6px; background: var(--lane-red); }
 .lanes .gap { width: 2px; background: none; }
-.levels { font-weight: 700; font-variant-numeric: tabular-nums; word-spacing: .3em; }
 
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.note { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .9rem; }
+.note { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
 #more { display: flex; width: 100%; margin-top: 1rem; }
 
 /* About page */
