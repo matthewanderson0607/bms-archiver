@@ -117,19 +117,24 @@ def _bms_keys(lanes, ext, issues):
     return (14 if seven else 10) if double else (7 if seven else 5)
 
 
-def parse_bms(data, ext):
-    chart, issues = _empty(), []
+def split_lines(data):
+    """Return the lines of a BMS file and whether it is marked as Unicode."""
     is_utf8 = data.startswith(b"\xef\xbb\xbf")
     if is_utf8:
         data = data[3:]
     elif data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         data, is_utf8 = data.decode("utf-16").encode("utf-8"), True
+    return [line.strip() for line in re.split(rb"[\r\n]+", data)], is_utf8
+
+
+def parse_bms(data, ext):
+    chart, issues = _empty(), []
+    lines, is_utf8 = split_lines(data)
 
     headers, conditional = {}, set()
     bpm_table, bpm_hex, bpm_ids = {}, [], []
     lanes, depth, starts_with_change = set(), 0, False
-    for line in re.split(rb"[\r\n]+", data):
-        line = line.strip()
+    for line in lines:
         obj = _OBJECT_LINE.match(line)
         if obj:
             measure, channel, body = obj.groups()

@@ -13,6 +13,7 @@ LINK_DEFAULTS = {"direct_url": None, "official_url": None, "drive_file_id": None
                  "mirror_ok": False, "permission_note": None}
 OWNER_FIELDS = ("direct_url", "official_url", "mirror_ok", "permission_note")
 TEXT_FIELDS = ("title", "subtitle", "artist", "genre")
+CHART_PAGE_FIELDS = ("title", "subtitle", "level", "difficulty", "keys", "bpmMin", "bpmMax", "notes")
 
 
 def add_common_arguments(parser):
@@ -30,8 +31,8 @@ def load_overrides(path):
         for key, value in fixes.items():
             if key == "charts":
                 continue
-            valid = key in TEXT_FIELDS + OWNER_FIELDS
-            if key == "mirror_ok":
+            valid = key in TEXT_FIELDS + OWNER_FIELDS + ("chart_view",)
+            if key in ("mirror_ok", "chart_view"):
                 valid = isinstance(value, bool)
             elif key.endswith("_url"):
                 valid = valid and (value is None or re.fullmatch(r"https?://[^\s/]+\S*", str(value)))
@@ -80,6 +81,35 @@ def save_library(path, library):
                       for s in library["songs"])
     write_text(path, '{"version":1,"sample":%s,"songs":[\n%s\n]}\n'
                % (json.dumps(bool(library.get("sample"))), rows))
+
+
+def chart_file(library_path, song_id):
+    """The notes of one song, read by chart.html."""
+    return library_path.parent / "charts" / f"{song_id}.json"
+
+
+def save_chart_file(library_path, song, notes):
+    """Write the notes of a song next to the library, or remove them if there are none."""
+    path = chart_file(library_path, song["id"])
+    if not any(notes):
+        path.unlink(missing_ok=True)
+        return
+    head = {"version": 1, "sample": song["id"].startswith("sample-"),
+            **{k: song[k] for k in ("id", "title", "subtitle", "artist")}}
+    charts = [{**{k: chart.get(k) for k in CHART_PAGE_FIELDS}, **(data or {})}
+              for chart, data in zip(song["charts"], notes)]
+    dump = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    text = dump(head)[:-1] + ',"charts":[\n' + ",\n".join(map(dump, charts)) + "\n]}\n"
+    if not path.exists() or path.read_text("utf-8") != text:
+        write_text(path, text)
+
+
+def prune_chart_files(library_path, library):
+    """Remove the notes of songs that are no longer in the library."""
+    known = {song["id"] for song in library["songs"]}
+    for path in (library_path.parent / "charts").glob("*.json"):
+        if path.stem not in known:
+            path.unlink()
 
 
 def load_index(work):

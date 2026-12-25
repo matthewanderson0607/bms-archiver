@@ -129,11 +129,12 @@ legend { padding: 0 0 .375rem; }
 /* Songs: a name and an arrow; opening one lists its charts and links */
 .list-head { padding: 0 .25rem; }
 #status { margin: .75rem 0 .25rem; color: var(--muted); font-size: .875rem; }
-#sorts { display: flex; gap: 3px; max-width: 28rem; margin: 0 -.25rem .5rem; }
-#sorts button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: .25rem; min-height: 2.75rem; padding: 0 .5rem; border-radius: .5rem; background: var(--card); color: var(--muted); font-size: .9rem; font-weight: 600; transition: border-radius .25s var(--ease); }
-#sorts button:first-child { border-radius: 1.375rem .5rem .5rem 1.375rem; }
-#sorts button:last-child { border-radius: .5rem 1.375rem 1.375rem .5rem; }
-#sorts [aria-pressed=true][value] { border-radius: 1.375rem; background: var(--primary); color: var(--on-primary); }
+.segments { display: flex; gap: 3px; max-width: 28rem; }
+#sorts { margin: 0 -.25rem .5rem; }
+.segments button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: .25rem; min-height: 2.75rem; padding: 0 .5rem; border-radius: .5rem; background: var(--card); color: var(--muted); font-size: .9rem; font-weight: 600; transition: border-radius .25s var(--ease); }
+.segments button:first-child { border-radius: 1.375rem .5rem .5rem 1.375rem; }
+.segments button:last-child { border-radius: .5rem 1.375rem 1.375rem .5rem; }
+.segments [aria-pressed=true][value] { border-radius: 1.375rem; background: var(--primary); color: var(--on-primary); }
 #sorts .icon { width: 1rem; height: 1rem; stroke-width: 2.5; transition: transform .25s var(--ease); }
 #sorts .up .icon { transform: rotate(180deg); }
 #songs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); align-items: start; gap: .125rem 1rem; margin: 0 -.5rem; }
@@ -163,8 +164,9 @@ legend { padding: 0 0 .375rem; }
 .group h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: .5rem .875rem; border-bottom: 1px solid var(--line); font-size: .9375rem; }
 .group small { color: var(--muted); font-size: .8125rem; font-weight: 500; }
 .group ul { padding: .25rem 0; }
-.group li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; padding: .25rem .5rem .25rem .875rem; }
-.group li > :first-child { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.chart { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; padding: .25rem .5rem .25rem .875rem; color: inherit; text-decoration: none; }
+.chart .icon { width: 1rem; height: 1rem; margin-left: .25rem; vertical-align: -.125rem; color: var(--muted); }
+.chart-name { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .level { flex: none; min-width: 3.25rem; padding: .25rem .5rem; border-radius: .625rem; background: var(--control); font-size: 1.25rem; line-height: 1.6; text-align: center; font-variant-numeric: tabular-nums; }
 .beginner { background: var(--beginner); color: #fff; }
 .normal { background: var(--normal); color: #fff; }
@@ -173,14 +175,48 @@ legend { padding: 0 0 .375rem; }
 .insane { background: var(--insane); color: #fff; }
 .line { display: flex; align-items: center; gap: .75rem; min-height: 3.25rem; margin-top: .5rem; padding: .5rem 1rem; border-radius: 1.625rem; color: var(--ink); font-weight: 600; line-height: 1.3; text-decoration: none; }
 .line small { display: block; font-size: .8125rem; font-weight: 400; }
+.restoring .details { animation: none; }
+a.chart:focus-visible { outline-offset: -3px; border-radius: 1rem; }
 a.line { background: var(--control); }
 .line.download { margin-top: .75rem; background: var(--primary); color: var(--on-primary); }
 .line.none { color: var(--muted); }
 @media (hover: hover) {
-  a.line:hover, #sorts button:hover { background-image: linear-gradient(#8883, #8883); }
+  a.chart:hover, a.line:hover, .segments button:hover { background-image: linear-gradient(#8883, #8883); }
 }
 
 #more { display: flex; width: 100%; margin-top: 1rem; }
+
+/* Chart page. The drawing area stays dark, with note colors of its own in js/chart.js. */
+.chart-head { flex-wrap: nowrap; gap: .5rem; padding-inline: 0; }
+.chart-head h1 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.chart-head p { margin: 0; }
+.chart-head .round { flex: none; margin-left: -.25rem; background: var(--card); color: var(--ink); }
+.round:active { border-radius: .75rem; }
+.round { transition: border-radius .25s var(--ease); }
+.chart-page .notice { margin: .75rem 0 0; }
+#facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .75rem .25rem; }
+#facts div { display: flex; gap: .3rem; }
+#facts .after { flex-direction: row-reverse; }
+#facts dt { color: var(--muted); }
+#facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stage { display: block; width: 100%; border-radius: 1.5rem; background: #0e0f13; }
+@media (prefers-color-scheme: dark) {
+  .stage { box-shadow: 0 0 0 .25rem var(--card); } /* a frame by tone, as the page is dark too */
+}
+#density { flex: none; height: 3.5rem; margin: .75rem 0; border-radius: 1rem; }
+#density[role=slider] { cursor: pointer; touch-action: none; }
+#chart { padding: 1.5rem 1.5rem .5rem; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+#chart canvas { display: inline-block; vertical-align: bottom; }
+/* Live fills the rest of the screen. */
+.chart-page:has(#live:not([hidden])) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+.chart-page main:has(#live:not([hidden])), #viewer:has(#live:not([hidden])), #live:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
+#now { margin: 0 .25rem .5rem; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+#field { flex: 1 1 20rem; min-height: 20rem; height: 20rem; cursor: pointer; touch-action: manipulation; }
+.controls { display: flex; align-items: center; gap: .5rem; width: 100%; max-width: 36rem; margin: .75rem auto 0; }
+.controls .primary { flex: 1; }
+.controls .round { flex: none; background: var(--control); color: var(--ink); }
+#speed { min-width: 4.5rem; margin: 0; color: var(--muted); font-size: .8125rem; line-height: 1.3; text-align: center; }
+#speed b { display: block; color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
 
 /* About page */
 .prose { max-width: 40rem; padding: 0 .25rem; }
