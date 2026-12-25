@@ -121,16 +121,29 @@ function chartName(chart, song) {
   return parts.join(" ");
 }
 
-function chartItem(chart, song) {
-  const item = element("li");
+// Every line of an opened song has the same shape: a square mark, a name and a small note.
+function line(tag, className, mark, name, note) {
+  const node = element(tag, `line ${className}`);
+  const square = element("span", "mark");
+  square.append(mark);
+  const text = element("span", "line-text");
+  text.append(name);
+  if (note) text.append(element("small", "", note));
+  node.append(square, text);
+  return node;
+}
+
+function chartLine(chart, song) {
+  const level = element("b", "", String(chart.level ?? "?"));
+  level.prepend(element("span", "hidden", "Level "));
+  const keys = chart.keys === null ? "Unknown keys" : `${chart.keys} keys`;
+  const name = chartName(chart, song);
+  const node = line("div", "", level, name ? original("span", "", name) : element("span", "", keys), name && keys);
   const lanes = element("span", "lanes");
   lanes.setAttribute("aria-hidden", "true");
   for (const lane of lanePattern(chart.keys)) lanes.append(element("i", lane === "-" ? "gap" : lane));
-  const level = element("b", "", String(chart.level ?? "?"));
-  level.prepend(element("span", "hidden", "Level "));
-  item.append(lanes, element("span", "", chart.keys === null ? "Unknown keys" : `${chart.keys} keys`),
-    original("span", "chart-name", chartName(chart, song)), level);
-  return item;
+  node.append(lanes);
+  return node;
 }
 
 function formatSize(bytes) {
@@ -150,24 +163,33 @@ function downloadSource(song) {
   return { url: `https://drive.google.com/uc?export=download&id=${id}`, drive: true };
 }
 
-// Shown inside an opened song. The download itself is always on the row.
-function songLinks(song, name) {
+// The last lines of an opened song.
+function linkLines(song, name) {
   const source = downloadSource(song);
   const official = webAddress(song.official_url);
-  const nodes = [];
-  if (source && source.drive && !(song.size < DRIVE_CONFIRM_BYTES)) {
-    nodes.push(element("p", "note", "Google Drive may ask you to confirm before downloading."));
+  const lines = [];
+  if (source) {
+    const notes = [];
+    if (source.drive && song.size) notes.push(formatSize(song.size));
+    if (source.drive && !(song.size < DRIVE_CONFIRM_BYTES)) {
+      notes.push("Google Drive may ask you to confirm before downloading.");
+    }
+    const link = line("a", "download", icon("download"), "Download", notes.join(" · "));
+    link.href = source.url;
+    link.rel = "noreferrer";
+    link.setAttribute("aria-label", [`Download ${name}`, ...notes].join(", "));
+    lines.push(link);
   }
   if (official) {
-    const link = element("a", "button", "Official page");
+    const link = line("a", "", icon("open"), "Official page", "");
     link.href = official;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.setAttribute("aria-label", `Official page for ${name}, opens in a new tab`);
-    nodes.push(link);
+    lines.push(link);
   }
-  if (!source && !official) nodes.push(element("p", "note", "Not available yet"));
-  return nodes;
+  if (!lines.length) lines.push(line("div", "none", icon("download"), "Not available yet", ""));
+  return lines;
 }
 
 const titleOf = (song) => song.title || (song.charts.find((c) => c.title) || {}).title || "Unknown title";
@@ -177,59 +199,44 @@ function formatRange(low, high) {
   return low === high ? String(low) : `${low}–${high}`;
 }
 
-// The end of a row: download in one tap, or the official page when that is all there is.
-function quickAction(song, name) {
-  const source = downloadSource(song);
-  const official = webAddress(song.official_url);
-  if (!source && !official) return element("span", "quick");
-  const link = element("a", source ? "quick primary" : "quick");
-  const size = source && source.drive && song.size ? formatSize(song.size) : "";
-  link.append(icon(source ? "download" : "open"));
-  if (size) link.append(element("small", "", size.replace(/\.\d+ MB/, " MB").replace(/(\.\d)\d GB/, "$1 GB")));
-  if (source) {
-    link.href = source.url;
-    link.rel = "noreferrer";
-    link.setAttribute("aria-label", `Download ${name}${size ? `, ${size}` : ""}`);
-  } else {
-    link.href = official;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.setAttribute("aria-label", `Official page for ${name}, opens in a new tab`);
-  }
-  return link;
-}
-
 function songDetails(song, name) {
-  const details = element("div", "details");
-  const facts = element("p", "facts");
-  if (song.subtitle) facts.append(original("span", "", song.subtitle));
-  if (song.genre) facts.append(original("span", "", song.genre));
-  if (song.bpmMin !== null) facts.append(element("span", "", `${formatRange(song.bpmMin, song.bpmMax)} BPM`));
-  const charts = element("ul", "charts");
-  charts.append(...[...song.charts]
+  const facts = [];
+  if (song.subtitle) facts.push(original("span", "", song.subtitle));
+  if (song.genre) facts.push(original("span", "", song.genre));
+  if (song.bpmMin !== null) facts.push(element("span", "", `${formatRange(song.bpmMin, song.bpmMax)} BPM`));
+  const heading = element("p", "facts");
+  heading.append(...facts);
+  const charts = [...song.charts]
     .sort((a, b) => (a.keys ?? 999) - (b.keys ?? 999) || (a.level ?? 1e9) - (b.level ?? 1e9))
-    .map((chart) => chartItem(chart, song)));
-  if (facts.firstChild) details.append(facts);
-  details.append(charts, ...songLinks(song, name));
+    .map((chart) => chartLine(chart, song));
+  const list = element("ul", "lines");
+  for (const node of [...charts, ...linkLines(song, name)]) {
+    const item = element("li");
+    item.append(node);
+    list.append(item);
+  }
+  const details = element("div", "details");
+  if (facts.length) details.append(heading);
+  details.append(list);
   return details;
 }
 
 function songItem({ song, low, high }) {
   const item = element("li");
   const name = titleOf(song);
-  const head = element("div", "song");
   const row = element("button", "row");
   row.type = "button";
   row.setAttribute("aria-expanded", "false");
 
   const text = element("span", "row-text");
   const sub = element("span", "row-sub");
+  // The value being sorted by comes first, so the order makes sense.
+  if (sort.by === "level") sub.append(element("b", "", `Level ${formatRange(low, high)}`), " · ");
+  if (sort.by === "bpm") sub.append(element("b", "", `${formatRange(song.bpmMin, song.bpmMax)} BPM`), " · ");
   sub.append(original("span", "", song.artist || "Unknown artist"), ` · ${song.events.join(", ")}`);
   // Charts that disagree on the title leave it empty until it is reviewed.
   text.append(original("span", song.title ? "row-title" : "row-title unknown", name), sub);
-  const level = element("b", "level", formatRange(low, high));
-  level.prepend(element("span", "hidden", "Level "));
-  row.append(text, level, icon("down"));
+  row.append(text, icon("down"));
 
   let details;
   row.addEventListener("click", () => {
@@ -239,8 +246,7 @@ function songItem({ song, low, high }) {
     row.setAttribute("aria-expanded", String(open));
     item.classList.toggle("open", open);
   });
-  head.append(row, quickAction(song, name));
-  item.append(head);
+  item.append(row);
   return item;
 }
 
