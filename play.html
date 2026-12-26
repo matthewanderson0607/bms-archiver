@@ -7,13 +7,15 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f0f0f">
-<link rel="stylesheet" href="css/play.css?v=ff59f4b6">
+<link rel="stylesheet" href="css/play.css?v=b2148c9d">
 <script src="js/common.js?v=5e6f1126" defer></script>
 <script src="js/notes.js?v=ae2f9cbb" defer></script>
-<script src="js/play.js?v=739446ae" defer></script>
+<script src="js/play.js?v=587be9a9" defer></script>
 </head>
 <body>
 <svg hidden>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
@@ -36,7 +38,11 @@
     <div id="tabs" role="group" aria-label="Difficulty">
       <button type="button" value="low">Normal</button>
       <button type="button" value="hyper">Hyper</button>
-      <button type="button" value="high">Another</button>
+      <button type="button" value="another">Another</button>
+    </div>
+    <div id="insane" class="bar" hidden>
+      <button id="leave-insane" class="round" type="button" aria-label="Back to the other difficulties"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <h2>Insane</h2>
     </div>
     <div class="bar">
       <p id="found" role="status">Loading…</p>

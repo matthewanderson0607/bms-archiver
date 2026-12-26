@@ -136,6 +136,7 @@ function goBack() {
   if (playing) pause();
   else if (screen === "options") show(cameFrom);
   else if (screen !== "menu") leave();
+  else if (tab === "insane") return leaveInsane();
   else return false;
   return true;
 }
@@ -754,7 +755,12 @@ function showList() {
     button.type = "button";
     button.setAttribute("aria-pressed", String(one === row));
     button.append(element("span", "level", String(each.level ?? "?")), names, element("span", "best", record ? gradeOf(record.points, record.total) : ""));
+    if (one === row) button.append(element("span", "start", "Play"));
     button.addEventListener("click", () => {
+      if (one === row) { // the second tap plays, once the notes are here
+        if (!$("play").disabled) begin(true);
+        return;
+      }
       picked = one.of;
       openRow(one);
     });
@@ -764,32 +770,44 @@ function showList() {
   list.scrollTop = place;
 }
 
-// Three buttons for five difficulties. The first changes between two at each tap; the last
-// opens Insane when held, because the levels of Insane are on a scale of their own.
-const PAIRS = { low: ["normal", "beginner"], hyper: ["hyper"], high: ["another", "insane"] };
-let low = "normal"; // the one of the first pair that was open last
+// Three buttons for four difficulties: the first changes between two at each tap. Holding the
+// last one opens Insane, a view of its own without these buttons, still to be designed.
+const LOW = ["normal", "beginner"];
+let low = "normal"; // the one of the two that was open last
 const hasCharts = (name) => rows.some((one) => one.difficulty === name);
 const capital = (name) => name[0].toUpperCase() + name.slice(1);
 
 function showTabs() {
-  if (PAIRS.low.includes(tab)) low = tab;
+  if (LOW.includes(tab)) low = tab;
+  $("tabs").hidden = tab === "insane";
+  $("insane").hidden = tab !== "insane";
   for (const button of $("tabs").children) {
-    const pair = PAIRS[button.value], open = pair.includes(tab);
-    const name = open ? tab : button.value === "low" ? low : pair[0], other = pair.find((each) => each !== name && hasCharts(each));
-    button.replaceChildren(element("span", "", capital(name)), ...(other ? [element("small", "", capital(other))] : []));
-    button.setAttribute("aria-pressed", String(open));
-    button.setAttribute("aria-label", capital(name) + (!other ? "" : other === "insane" ? ", hold for Insane"
-      : open ? `, tap for ${capital(other)}` : ""));
-    button.disabled = !pair.some(hasCharts);
+    const name = button.value === "low" ? low : button.value, other = LOW.find((each) => each !== name);
+    const swap = button.value === "low" && hasCharts(other);
+    // The level that the chosen song has there.
+    const one = row?.difficulty === name ? row : rows.find((each) => each.of === row?.of && each.difficulty === name);
+    const level = one ? String(one.each.level ?? "?") : "–", text = element("span", "", capital(name));
+    if (swap) text.append(icon("swap"));
+    button.className = name;
+    button.replaceChildren(element("b", "", level), text);
+    button.setAttribute("aria-pressed", String(name === tab));
+    button.setAttribute("aria-label", `${capital(name)}, ${one ? `level ${level}` : "not in this song"}`
+      + (swap && name === tab ? `, tap for ${capital(other)}` : name === "another" && hasCharts("insane") ? ", hold for Insane" : ""));
+    button.disabled = !hasCharts(name) && !swap && !(name === "another" && hasCharts("insane"));
   }
 }
 
 function tapTab(which) {
-  const pair = PAIRS[which];
-  if (which === "low") {
-    const other = pair.find((name) => name !== low);
-    openTab((pair.includes(tab) && hasCharts(other)) || !hasCharts(low) ? other : low);
-  } else openTab(hasCharts(pair[0]) ? pair[0] : pair[1]);
+  if (which !== "low") return openTab(which);
+  const other = LOW.find((name) => name !== low);
+  openTab((LOW.includes(tab) && hasCharts(other)) || !hasCharts(low) ? other : low);
+}
+
+// Out of Insane; false when there is nothing else to go to.
+function leaveInsane() {
+  const to = ["another", "hyper", ...LOW].find(hasCharts);
+  if (to) openTab(to);
+  return !!to;
 }
 
 function openTab(name) {
@@ -891,6 +909,8 @@ async function load() {
 }
 
 for (const button of $("tabs").children) button.addEventListener("click", () => tapTab(button.value));
+
+$("leave-insane").addEventListener("click", leaveInsane);
 
 const HOLD = 400; // milliseconds
 {

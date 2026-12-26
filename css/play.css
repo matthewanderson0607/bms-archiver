@@ -41,11 +41,13 @@ button:disabled { opacity: .35; cursor: default; }
 .search:focus-within { background: var(--control); }
 #search { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; -webkit-user-select: text; user-select: text; }
 #search::placeholder { color: var(--muted); opacity: 1; }
-/* The small name is the difficulty behind the same button */
 #tabs { display: flex; flex: none; margin-top: .75rem; padding: .25rem; border-radius: 1.75rem; background: var(--card); }
-#tabs button { flex: 1; flex-wrap: wrap; gap: 0 .5rem; align-content: center; align-items: baseline; min-width: 0; min-height: 3rem; padding: 0 .5rem; border-radius: 1.5rem; background: none; color: var(--muted); line-height: 1.2; -webkit-touch-callout: none; }
-#tabs small { font-size: .8125rem; font-weight: 400; opacity: .7; }
-#tabs button[aria-pressed="true"] { background: var(--ink); color: #111; }
+#tabs button { flex: 1; flex-direction: column; gap: 0; min-width: 0; min-height: 4rem; padding: 0 .5rem; border-radius: 1.5rem; background: none; color: var(--muted); line-height: 1.2; -webkit-touch-callout: none; }
+#tabs b { color: var(--level); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+#tabs span { display: flex; align-items: center; gap: .375rem; font-size: .9375rem; }
+#tabs .icon { width: 1.125rem; height: 1.125rem; }
+#tabs button[aria-pressed="true"], #tabs button[aria-pressed="true"] b { background: var(--ink); color: #111; }
+#insane { min-height: 4.5rem; margin-top: .75rem; }
 #found { flex: 1; margin-left: .75rem; color: var(--muted); font-size: .875rem; }
 #sorts { display: flex; }
 #sorts button { min-height: 3rem; padding: 0 .75rem; background: none; color: var(--muted); font-size: .875rem; font-weight: 400; }
@@ -61,6 +63,7 @@ button:disabled { opacity: .35; cursor: default; }
 #list .level { flex: none; width: 2.5rem; color: var(--level); font-size: 1.5rem; font-variant-numeric: tabular-nums; text-align: center; }
 #list i { margin-left: .5rem; color: var(--muted); font-size: .875rem; font-style: normal; font-weight: 400; }
 #list .best { flex: none; min-width: 2.5rem; text-align: right; }
+#list .start { flex: none; padding: .375rem 1rem; border-radius: 1rem; background: var(--raised); font-size: .875rem; }
 
 #song { flex: none; width: 100%; max-width: 50rem; margin: 0 auto; padding: 1.5rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 2rem 2rem 0 0; background: var(--card); }
 h1 { overflow: hidden; font-size: 1.75rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
