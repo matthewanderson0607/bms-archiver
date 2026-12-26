@@ -28,6 +28,7 @@ const SETTINGS = [
   { id: "visible", name: "Note time", hint: "Time in view, and as a green number. Less is faster.", value: .8, min: .2, max: 2, step: .02, show: showSpeed },
   { id: "judge", name: "Judging", hint: "LR2 (Easy) also counts empty presses.", value: "touch", choices: [["touch", "Touch"], ["lr2", "LR2"]] },
   { id: "layout", name: "Keys", value: "rows", choices: [["rows", "Two rows"], ["even", "One row"]] },
+  { id: "slide", name: "Slide across keys", hint: "Each key a finger slides onto is pressed.", value: true, choices: on },
   { id: "height", name: "Key height", value: 37, min: 20, max: 55, step: 1, show: (v) => `${v}%` },
   { id: "side", name: "Scratch side", value: "left", choices: [["left", "Left"], ["right", "Right"]] },
   { id: "autoScratch", name: "Auto scratch", value: false, choices: on },
@@ -128,12 +129,15 @@ function layOut() {
   draw();
 }
 
+const awayFrom = (key, x, y) =>
+  Math.hypot(Math.max(key.x - x, 0, x - key.x - key.w), Math.max(key.y - y, 0, y - key.y - key.h));
+
 // The key nearest to a touch, so a finger between two keys still counts.
 function laneAt(x, y) {
   if (y < line - 24 || !keys.length) return -1;
   let best = -1, least = 60;
   keys.forEach((key, i) => {
-    const away = Math.hypot(Math.max(key.x - x, 0, x - key.x - key.w), Math.max(key.y - y, 0, y - key.y - key.h));
+    const away = awayFrom(key, x, y);
     if (away < least) [best, least] = [i, away];
   });
   return best;
@@ -266,9 +270,10 @@ function passNotes(time) {
 
 const fingers = new Map();
 const TURN = 14; // how far a finger on the scratch must come back to count again
+const LEAVE = 8; // how far a finger must be off its key to slide onto the next one
 
-function hold(id, lane, y, ms) {
-  fingers.set(id, { lane, far: y, way: 0 });
+function hold(id, lane, x, y, ms) {
+  fingers.set(id, { lane, x, y, ms, far: y, way: 0 });
   down[lane] = (down[lane] || 0) + 1;
   press(lane, ms);
 }
@@ -277,19 +282,48 @@ function lift(id, ms) {
   const finger = fingers.get(id);
   if (!finger) return;
   fingers.delete(id);
-  down[finger.lane] -= 1;
-  if (!down[finger.lane]) release(finger.lane, ms);
+  letGo(finger.lane, ms);
+}
+
+function letGo(lane, ms) {
+  down[lane] -= 1;
+  if (!down[lane]) release(lane, ms);
+}
+
+// A quick slide jumps over whole keys between two events, so the line between them is
+// followed in small steps, each with its own time.
+function slide(finger, x, y, ms) {
+  const from = { x: finger.x, y: finger.y, ms: finger.ms };
+  [finger.x, finger.y, finger.ms] = [x, y, ms];
+  const steps = Math.ceil(Math.hypot(x - from.x, y - from.y) / 6);
+  for (let i = 1; i <= steps; i++) {
+    const part = i / steps, at = from.ms + (ms - from.ms) * part;
+    const px = from.x + (x - from.x) * part, py = from.y + (y - from.y) * part;
+    if (awayFrom(keys[finger.lane], px, py) < LEAVE) continue;
+    const lane = laneAt(px, py);
+    if (lane < 1 || lane === finger.lane) continue; // never onto the scratch by accident
+    letGo(finger.lane, at);
+    finger.lane = lane;
+    down[lane] += 1;
+    press(lane, at);
+  }
 }
 
 canvas.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "mouse" && event.button) return;
   const lane = laneAt(event.clientX, event.clientY);
-  if (lane >= 0) hold(event.pointerId, lane, event.clientY, event.timeStamp);
+  if (lane >= 0) hold(event.pointerId, lane, event.clientX, event.clientY, event.timeStamp);
   if (!playing) requestAnimationFrame(idle);
 });
 canvas.addEventListener("pointermove", (event) => {
   const finger = fingers.get(event.pointerId);
-  if (!finger || finger.lane) return;
+  if (!finger) return;
+  if (finger.lane) {
+    if (!set.slide) return;
+    const events = event.getCoalescedEvents?.() || []; // every place since the last frame
+    for (const { clientX, clientY, timeStamp } of events.length ? events : [event]) slide(finger, clientX, clientY, timeStamp);
+    return;
+  }
   const moved = event.clientY - finger.far;
   if (!finger.way) {
     if (Math.abs(moved) > TURN) [finger.way, finger.far] = [Math.sign(moved), event.clientY];
@@ -314,7 +348,7 @@ addEventListener("keydown", (event) => {
   const lane = (KEYBOARD[lanes.length - 1] || []).indexOf(event.code);
   if (!playing || lane < 0) return;
   event.preventDefault();
-  if (!event.repeat && !fingers.has(event.code)) hold(event.code, lane, 0, event.timeStamp);
+  if (!event.repeat && !fingers.has(event.code)) hold(event.code, lane, 0, 0, event.timeStamp);
 });
 addEventListener("keyup", (event) => lift(event.code, event.timeStamp));
 
