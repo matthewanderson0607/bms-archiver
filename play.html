@@ -7,10 +7,10 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f0f0f">
-<link rel="stylesheet" href="css/play.css?v=1aa537d4">
+<link rel="stylesheet" href="css/play.css?v=2fa70a3e">
 <script src="js/common.js?v=5e6f1126" defer></script>
 <script src="js/notes.js?v=ae2f9cbb" defer></script>
-<script src="js/play.js?v=fdfd0f2a" defer></script>
+<script src="js/play.js?v=dff7d5cc" defer></script>
 </head>
 <body>
 <svg hidden>
@@ -28,10 +28,21 @@
 </div>
 
 <main id="menu" class="screen">
-  <section id="songs" aria-label="Songs">
+  <section id="songs" aria-label="Charts">
     <div class="bar">
       <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off" enterkeyhint="search"></label>
       <button class="round options" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </div>
+    <div id="tabs" role="group" aria-label="Difficulty">
+      <div>
+        <button type="button" value="beginner">Beginner</button>
+        <button type="button" value="normal">Normal</button>
+        <button type="button" value="hyper">Hyper</button>
+        <button type="button" value="another">Another</button>
+      </div>
+      <div>
+        <button type="button" value="insane">Insane</button>
+      </div>
     </div>
     <div class="bar">
       <p id="found" role="status">Loading…</p>
@@ -43,10 +54,14 @@
     </div>
     <ul id="list"></ul>
   </section>
-  <section id="song" aria-label="Chosen song" hidden>
-    <h1 id="title"></h1>
-    <p id="artist"></p>
-    <div id="charts" role="group" aria-label="Chart"></div>
+  <section id="song" aria-label="Chosen chart" hidden>
+    <div class="head">
+      <div>
+        <h1 id="title"></h1>
+        <p id="artist"></p>
+      </div>
+      <p id="level"></p>
+    </div>
     <canvas id="wave" aria-hidden="true"></canvas>
     <dl id="about"></dl>
     <p id="status" role="status" hidden></p>

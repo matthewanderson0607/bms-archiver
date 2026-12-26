@@ -41,6 +41,12 @@ button:disabled { opacity: .35; cursor: default; }
 .search:focus-within { background: var(--control); }
 #search { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; -webkit-user-select: text; user-select: text; }
 #search::placeholder { color: var(--muted); opacity: 1; }
+/* Insane has its own scale of levels, so it stands apart from the others */
+#tabs { display: flex; flex: none; gap: .75rem; margin-top: .75rem; overflow-x: auto; }
+#tabs div { display: flex; flex: 1 0 auto; padding: .25rem; border-radius: 1.625rem; background: var(--card); }
+#tabs div:first-child { flex-grow: 4; }
+#tabs button { flex: 1 0 auto; min-height: 2.75rem; padding: 0 .875rem; border-radius: 1.375rem; background: none; color: var(--muted); }
+#tabs button[aria-pressed="true"] { background: var(--ink); color: #111; }
 #found { flex: 1; margin-left: .75rem; color: var(--muted); font-size: .875rem; }
 #sorts { display: flex; }
 #sorts button { min-height: 3rem; padding: 0 .75rem; background: none; color: var(--muted); font-size: .875rem; font-weight: 400; }
@@ -53,21 +59,18 @@ button:disabled { opacity: .35; cursor: default; }
 #list .names > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #list b { font-size: 1.125rem; font-weight: 600; }
 #list small { color: var(--muted); font-size: .875rem; font-weight: 400; }
-#list .levels { display: flex; flex: none; gap: .25rem; font-variant-numeric: tabular-nums; }
-#list .levels span { min-width: 1.75rem; color: var(--level, var(--muted)); text-align: center; }
+#list .level { flex: none; width: 2.5rem; color: var(--level); font-size: 1.5rem; font-variant-numeric: tabular-nums; text-align: center; }
+#list i { margin-left: .5rem; color: var(--muted); font-size: .875rem; font-style: normal; font-weight: 400; }
+#list .best { flex: none; min-width: 2.5rem; text-align: right; }
 
 #song { flex: none; width: 100%; max-width: 50rem; margin: 0 auto; padding: 1.5rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 2rem 2rem 0 0; background: var(--card); }
 h1 { overflow: hidden; font-size: 1.75rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 #artist { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-#charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem; margin-top: 1.25rem; }
-#charts button { flex-direction: column; gap: 0; min-width: 0; min-height: 5.5rem; padding: .625rem .25rem; border-radius: 1.25rem; }
-#charts button > * { max-width: 100%; overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-#charts b { color: var(--level, var(--ink)); font-size: 1.625rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-#charts span { font-size: .8125rem; }
-#charts small { color: var(--muted); font-size: .8125rem; font-weight: 400; }
-#charts button[aria-pressed="true"] { background: var(--ink); color: #111; }
-#charts button[aria-pressed="true"] b { color: #111; }
-#charts button[aria-pressed="true"] small { color: #555; }
+.head { display: flex; align-items: center; gap: 1rem; }
+.head > div { flex: 1; min-width: 0; }
+#level { flex: none; max-width: 45%; text-align: right; }
+#level b { display: block; color: var(--level); font-size: 1.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#level span { display: block; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .beginner { --level: var(--beginner); } .normal { --level: var(--normal); } .hyper { --level: var(--hyper); }
 .another { --level: var(--another); } .insane { --level: var(--insane); }
 #wave { display: block; width: 100%; height: 2.5rem; margin-top: 1.25rem; color: var(--raised); }
@@ -87,8 +90,6 @@ h1 { overflow: hidden; font-size: 1.75rem; line-height: 1.2; text-overflow: elli
 @media (max-height: 45rem) and (orientation: portrait) {
   #wave, #about, #quick .setting > div:first-child small { display: none; }
   #song { padding-top: 1rem; }
-  #charts { display: flex; margin-top: .75rem; overflow-x: auto; }
-  #charts button { flex: 1 0 5rem; min-height: 4.75rem; }
   #play { min-height: 3.25rem; }
 }
 
