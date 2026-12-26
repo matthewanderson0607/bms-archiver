@@ -22,27 +22,27 @@ const KEYBOARD = { 7: ["ShiftLeft", "KeyS", "KeyD", "KeyF", "Space", "KeyJ", "Ke
 
 const STORE = "bms-play-test";
 // Arcade games show the time in view as a green number: 600 for one second.
-const showSpeed = (v) => `${v.toFixed(2)} s · ${Math.round(v * 600)}`;
-const on = [[false, "Off"], [true, "On"]];
+const showSpeed = (v) => [`${v.toFixed(2)} s`, `Green ${Math.round(v * 600)}`];
+const ms = (v) => [`${v} ms`];
 const SETTINGS = [
-  { id: "visible", name: "Note time", hint: "Time in view, and as a green number. Less is faster.", value: .8, min: .2, max: 2, step: .02, show: showSpeed },
-  { id: "judge", name: "Judging", hint: "LR2 (Easy) also counts empty presses.", value: "touch", choices: [["touch", "Touch"], ["lr2", "LR2"]] },
-  { id: "layout", name: "Keys", value: "rows", choices: [["rows", "Two rows"], ["even", "One row"]] },
-  { id: "slide", name: "Slide across keys", hint: "Each key a finger slides onto is pressed.", value: true, choices: on },
-  { id: "height", name: "Key height", value: 37, min: 20, max: 55, step: 1, show: (v) => `${v}%` },
+  { group: "Notes", id: "visible", name: "Note time", hint: "How long a note is in view. Less is faster.", value: .8, min: .2, max: 2, step: .02, show: showSpeed },
+  { id: "judge", name: "Judging", hint: "LR2 uses its Easy timing and counts empty presses.", value: "touch", choices: [["touch", "Touch"], ["lr2", "LR2"]] },
+  { group: "Keys", id: "layout", name: "Rows", value: "rows", choices: [["rows", "Two rows"], ["even", "One row"]] },
+  { id: "height", name: "Height", value: 37, min: 20, max: 55, step: 1, show: (v) => [`${v}%`] },
+  { id: "slide", name: "Slide across keys", hint: "Each key a finger slides onto is pressed.", value: true },
   { id: "side", name: "Scratch side", value: "left", choices: [["left", "Left"], ["right", "Right"]] },
-  { id: "autoScratch", name: "Auto scratch", value: false, choices: on },
-  { id: "auto", name: "Autoplay", value: false, choices: on },
-  { id: "fps", name: "Show FPS", value: true, choices: on },
-  { id: "music", name: "Music offset", hint: "Notes come before the sound: raise it.", value: 0, min: -300, max: 500, step: 5, show: (v) => `${v} ms` },
-  { id: "touch", name: "Touch offset", hint: "Your hits are judged late: raise it.", value: 0, min: -200, max: 200, step: 5, show: (v) => `${v} ms` },
+  { id: "autoScratch", name: "Auto scratch", value: false },
+  { group: "Timing", id: "music", name: "Music offset", hint: "Raise it when notes come before the sound.", value: 0, min: -300, max: 500, step: 5, show: ms },
+  { id: "touch", name: "Touch offset", hint: "Raise it when your hits are judged late.", value: 0, min: -200, max: 200, step: 5, show: ms },
+  { group: "Tests", id: "auto", name: "Autoplay", value: false },
+  { id: "fps", name: "Show FPS", value: false },
 ];
 const set = Object.fromEntries(SETTINGS.map((s) => [s.id, s.value]));
 try {
   const saved = JSON.parse(localStorage.getItem(STORE)) || {};
   for (const s of SETTINGS) {
     const value = saved[s.id];
-    if (s.choices ? s.choices.some(([v]) => v === value) : value >= s.min && value <= s.max) set[s.id] = value;
+    if (s.choices ? s.choices.some(([v]) => v === value) : !s.step ? typeof value === "boolean" : value >= s.min && value <= s.max) set[s.id] = value;
   }
 } catch { /* storage is off or empty */ }
 
@@ -57,48 +57,91 @@ function change(id, value) {
   layOut();
 }
 
-function showSettings() {
-  const focused = document.activeElement?.dataset.key;
-  $("settings").replaceChildren(...SETTINGS.map((s) => {
-    const row = element("div", "setting"), text = element("div", "", s.name), control = element("div");
-    if (s.hint) text.append(element("small", "", s.hint));
-    const button = (label, key, act) => {
-      const node = element("button", "", label);
-      node.type = "button";
-      node.dataset.key = `${s.id}${key}`;
-      node.addEventListener("click", act);
+function settingRow(s) {
+  const row = element("div", "setting"), text = element("div", "", s.name);
+  if (s.hint) text.append(element("small", "", s.hint));
+  const button = (key, value, label) => {
+    const node = element("button");
+    node.type = "button";
+    node.dataset.key = `${s.id}${key}`;
+    node.setAttribute("aria-label", label);
+    node.addEventListener("click", () => change(s.id, value));
+    return node;
+  };
+  let control;
+  if (s.choices) {
+    control = element("div", "segments");
+    for (const [value, label] of s.choices) {
+      const node = button(value, value, `${s.name}: ${label}`);
+      node.textContent = label;
+      node.setAttribute("aria-pressed", String(set[s.id] === value));
       control.append(node);
+    }
+  } else if (s.step) {
+    control = element("div", "stepper");
+    const step = (way, word, mark) => {
+      const next = Math.round((set[s.id] + way * s.step) * 100) / 100;
+      const node = button(way, next, `${s.name}: ${word}`);
+      node.append(icon(mark));
+      node.disabled = next < s.min || next > s.max;
       return node;
     };
-    if (s.choices) {
-      for (const [value, label] of s.choices) {
-        const node = button(label, value, () => change(s.id, value));
-        node.setAttribute("aria-label", `${s.name}: ${label}`);
-        node.setAttribute("aria-pressed", String(set[s.id] === value));
-      }
-    } else {
-      const step = (label, by, word) => {
-        const next = Math.round((set[s.id] + by) * 100) / 100;
-        const node = button(label, by, () => change(s.id, next));
-        node.className = "step";
-        node.setAttribute("aria-label", `${s.name}: ${word}`);
-        node.disabled = next < s.min || next > s.max;
-      };
-      step("−", -s.step, "less");
-      control.append(element("output", "", s.show(set[s.id])));
-      step("+", s.step, "more");
-    }
-    row.append(text, control);
-    return row;
-  }));
-  if (focused) $("settings").querySelector(`[data-key="${focused}"]`)?.focus();
+    const [value, more] = s.show(set[s.id]), output = element("output", "", value);
+    if (more) output.append(element("small", "", more));
+    control.append(step(-1, "less", "minus"), output, step(1, "more", "plus"));
+  } else {
+    control = button("", !set[s.id], s.name);
+    control.className = "switch";
+    control.setAttribute("role", "switch");
+    control.setAttribute("aria-checked", String(set[s.id]));
+  }
+  row.append(text, control);
+  return row;
+}
+
+function showSettings() {
+  const focused = document.activeElement?.dataset.key, place = document.activeElement?.closest("#quick, #settings");
+  $("settings").replaceChildren(...SETTINGS.flatMap((s) => (s.group ? [element("h3", "", s.group)] : []).concat(settingRow(s))));
+  $("quick").replaceChildren(settingRow(SETTINGS[0]));
+  if (focused) place?.querySelector(`[data-key="${focused}"]`)?.focus();
+}
+
+/* Screens. No screen at all is the game itself. */
+
+let screen = "menu", cameFrom = "menu";
+function show(name) {
+  screen = name;
+  for (const node of document.querySelectorAll(".screen")) node.hidden = node.id !== name;
+  $("tools").hidden = name !== "";
+  if (name === "menu") drawWave();
+  draw();
+}
+
+function openSettings() {
+  cameFrom = screen;
+  $("later").hidden = screen !== "paused";
+  show("options");
+}
+
+function leave() {
+  run = null;
+  show("menu");
+}
+
+// One step back; false in the list of charts, where the app closes. The Android app calls this.
+function goBack() {
+  if (playing) pause();
+  else if (screen === "options") show(cameFrom);
+  else if (screen !== "menu") leave();
+  else return false;
+  return true;
 }
 
 /* Where everything is. Lane 0 is the scratch. */
 
 const canvas = $("game");
-let song = null, chart = null, lanes = [], mainBpm = 120, run = null, playing = false;
-let g, width = 0, height = 0, line = 0, left = 0, right = 0;
+let song = null, saved = null, chart = null, lanes = [], mainBpm = 120, run = null, playing = false;
+let g, scale = 1, width = 0, height = 0, line = 0, left = 0, right = 0;
 let columns = []; // for each lane: x and width of its notes
 let keys = [];    // for each lane: the rectangle to press
 
@@ -106,9 +149,10 @@ function layOut() {
   width = canvas.clientWidth;
   height = canvas.clientHeight;
   if (!width || !height) return;
-  g = painter(canvas, width, height, Math.min(devicePixelRatio || 1, 2), { alpha: false });
+  scale = Math.min(devicePixelRatio || 1, 2);
+  g = painter(canvas, width, height, scale, { alpha: false });
   line = Math.round(height * (1 - set.height / 100));
-  $("menu").style.setProperty("--menu", line >= 560 ? `${line - 12}px` : "100%");
+  $("options").style.setProperty("--panel", line >= 520 ? `${line - 12}px` : "100%");
   const wide = Math.min(width, height * .75), count = lanes.length - 1;
   left = (width - wide) / 2;
   right = left + wide;
@@ -123,8 +167,9 @@ function layOut() {
       if (!i || set.layout === "even") return { x, y: top, w, h: tall };
       const size = area / Math.ceil(count / 2); // odd keys touch each other; even keys sit between them
       return i % 2 ? { x: from + (i - 1) / 2 * size, y: top + tall * .46, w: size, h: tall * .54 }
-        : { x: from + (i / 2 - .4) * size, y: top, w: size * .8, h: tall * .46 };
+        : { x: from + (i / 2 - .42) * size, y: top, w: size * .84, h: tall * .46 };
     });
+    makePictures();
   }
   draw();
 }
@@ -190,22 +235,23 @@ function newRun() {
     queues, next: lanes.map(() => 0), held: lanes.map(() => null), mine: lanes.map((_, i) => mine(i)),
     total: queues.reduce((sum, q, i) => sum + (mine(i) || set.auto ? q.length : 0), 0),
     counts: [0, 0, 0, 0, 0], early: 0, late: 0, errors: [], drops: 0,
-    combo: 0, best: 0, last: null, empty: 0, judging: set.judge, within: WINDOWS[set.judge], time: -2, gaps: [], assisted: set.auto ? "Autoplay" : set.autoScratch ? "Auto scratch" : "",
+    combo: 0, best: 0, points: 0, last: null, empty: 0, judging: set.judge, within: WINDOWS[set.judge], time: -2, gaps: [], assisted: set.auto ? "Autoplay" : set.autoScratch ? "Auto scratch" : "",
   };
 }
 
 const glow = []; // for each lane: when it was last lit, on the page's clock
-const flash = []; // for each lane: when a note was last hit, and its color
+const flash = []; // for each lane: when a note was last hit, and how well
 const down = lanes.map(() => 0);
 
 function score(lane, note, judge, error) {
   note.done = true;
   run.counts[judge] += 1;
+  run.points += JUDGES[judge]?.points || 0;
   run.combo = judge < 3 ? run.combo + 1 : 0;
   run.best = Math.max(run.best, run.combo);
   if (judge && judge < MISS) run[error < 0 ? "early" : "late"] += 1;
   run.last = { judge, error, at: performance.now() };
-  if (judge < 3) flash[lane] = { at: performance.now(), color: JUDGES[judge].color };
+  if (judge < 3) flash[lane] = { at: performance.now(), judge };
   if (note.hold && judge < 3) run.held[lane] = note;
 }
 
@@ -318,6 +364,10 @@ canvas.addEventListener("pointerdown", (event) => {
 canvas.addEventListener("pointermove", (event) => {
   const finger = fingers.get(event.pointerId);
   if (!finger) return;
+  if (!finger.lane) {
+    spin += (event.clientY - finger.y) / 160;
+    finger.y = event.clientY;
+  }
   if (finger.lane) {
     if (!set.slide) return;
     const events = event.getCoalescedEvents?.() || []; // every place since the last frame
@@ -340,7 +390,7 @@ for (const name of ["pointerup", "pointercancel"]) {
 canvas.addEventListener("touchstart", (event) => event.cancelable && event.preventDefault(), { passive: false });
 addEventListener("contextmenu", (event) => event.preventDefault());
 addEventListener("keydown", (event) => {
-  if (event.code === "Escape" && playing) return pause();
+  if (event.code === "Escape") return goBack();
   if (playing && (event.code === "ArrowUp" || event.code === "ArrowDown")) {
     event.preventDefault();
     return setSpeed(event.code === "ArrowUp" ? -1 : 1);
@@ -352,84 +402,216 @@ addEventListener("keydown", (event) => {
 });
 addEventListener("keyup", (event) => lift(event.code, event.timeStamp));
 
-/* Drawing */
+/* Drawing. Everything with soft edges is a picture made once for each size; a frame only places them. */
+
+let backdrop, pictures = [], disc, bursts = [], spin = 0;
+const noteTall = () => Math.max(14, Math.round(height / 64));
+
+function picture(w, h, paint) {
+  const image = document.createElement("canvas");
+  paint(painter(image, Math.max(w, 1), Math.max(h, 1), scale));
+  return { image, w, h };
+}
+
+function put(p, x, y, alpha = 1) {
+  g.globalAlpha = alpha;
+  g.drawImage(p.image, x, y, p.w, p.h);
+  g.globalAlpha = 1;
+}
+
+function round(p, x, y, w, h, radius, fill) {
+  p.fillStyle = fill;
+  p.beginPath();
+  p.roundRect(x, y, w, h, Math.min(radius, w / 2, h / 2));
+  p.fill();
+}
+
+function fade(p, height_, ...stops) {
+  const colors = p.createLinearGradient(0, 0, 0, height_);
+  stops.forEach((color, i) => colors.addColorStop(i / (stops.length - 1), color));
+  return colors;
+}
+
+const INK = { back: "#0b0c0f", field: "#111217", lane: "#15171d", slot: "#101116", edge: "rgba(255,255,255,.07)" };
+
+function paintKey(p, i, lit) {
+  const { w, h } = keys[i], color = lanes[i].color;
+  round(p, 3, 3, w - 6, h - 6, 18, lit ? color : "#17191f");                      // the side of the key
+  round(p, 3, 3, w - 6, h - 12, 18, lit ? color : fade(p, h, "#353943", "#272a32")); // its face
+  if (lit) round(p, 3, 3, w - 6, h - 12, 18, fade(p, h, "rgba(255,255,255,.35)", "rgba(255,255,255,0)"));
+  round(p, w * .3, h - 32, w * .4, 6, 3, lit ? "rgba(0,0,0,.35)" : color);
+  label(p, w / 2, h - 46, lanes[i].name, 17, lit ? "#111" : COLORS.dim, "center", true);
+}
+
+function makePictures() {
+  backdrop = picture(width, height, (p) => {
+    box(p, 0, 0, width, height, INK.back);
+    box(p, left, 0, right - left, line, INK.field);
+    columns.forEach(({ x, w }, i) => {
+      if (i % 2 === 0) box(p, x, 0, w, line, i ? INK.lane : "#1a1216");
+      box(p, x, 0, 1, line, INK.edge);
+    });
+    box(p, right - 1, 0, 1, line, INK.edge);
+    const { x, y, w, h } = keys[0];
+    round(p, x + 3, y + 3, w - 6, h - 6, 18, INK.slot);
+    keys.forEach((key, i) => {
+      if (!i) return;
+      p.save();
+      p.translate(key.x, key.y);
+      paintKey(p, i, false);
+      p.restore();
+    });
+  });
+  const tall = noteTall();
+  pictures = lanes.map((lane, i) => ({
+    note: picture(columns[i].w - 6, tall, (p) => {
+      const w = columns[i].w - 6;
+      round(p, 0, 0, w, tall, 5, lane.color);
+      round(p, 0, 0, w, tall, 5, fade(p, tall, "rgba(255,255,255,.55)", "rgba(255,255,255,0)", "rgba(0,0,0,.3)"));
+    }),
+    beam: picture(columns[i].w, line * .5, (p) => {
+      p.fillStyle = fade(p, line * .5, `${lane.color}00`, `${lane.color}14`, `${lane.color}80`);
+      p.fillRect(0, 0, columns[i].w, line * .5);
+    }),
+    lit: i ? picture(keys[i].w, keys[i].h, (p) => paintKey(p, i, true)) : null,
+  }));
+  const size = 180;
+  bursts = JUDGES.map(({ color }) => picture(size, size, (p) => {
+    const colors = p.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    [["#ffffff", 0], [`${color}cc`, .18], [`${color}33`, .5], [`${color}00`, 1]].forEach(([c, at]) => colors.addColorStop(at, c));
+    p.fillStyle = colors;
+    p.fillRect(0, 0, size, size);
+  }));
+  const radius = Math.min(keys[0].h * .52, keys[0].w * 1.6);
+  disc = picture(radius * 2, radius * 2, (p) => {
+    p.translate(radius, radius);
+    const ring = (r, color) => { p.fillStyle = color; p.beginPath(); p.arc(0, 0, r, 0, 7); p.fill(); };
+    ring(radius, COLORS.red);
+    ring(radius - 5, "#2c2f38");
+    for (let r = radius * .86, i = 0; r > radius * .36; r -= 5, i++) ring(r, i % 2 ? "#1d1f26" : "#23262e");
+    ring(radius * .3, "#353943");
+    for (let i = 0; i < 24; i++) { // marks that show it turning
+      p.rotate(Math.PI / 12);
+      round(p, radius * .89, -2, radius * .065, 4, 2, i % 6 ? "#5a5f6c" : "#fff");
+    }
+  });
+}
 
 function draw() {
-  if (!g) return;
+  if (!g || screen === "menu" || screen === "results") return;
   const now = performance.now();
-  box(g, 0, 0, width, height, COLORS.back);
-  if (!chart) return;
-  box(g, left, 0, right - left, line, COLORS.panel);
-  columns.forEach(({ x, w }, i) => {
-    if (!i) box(g, x, 0, w, line, COLORS.scratch);
-    const lit = down[i] ? 1 : Math.max(0, 1 - (now - (glow[i] ?? -1e9)) / 120);
-    for (let q = 0; lit && q < 6; q++) box(g, x, line - (q + 1) * line * .05, w, line * .05, lanes[i].color, lit * .22 * (1 - q / 6));
-    box(g, x - .5, 0, 1, line, "#fff", .12);
-  });
-  if (run) drawNotes(now);
-  box(g, left, line, right - left, 4, COLORS.red);
-  drawKeys(now);
+  if (!chart || !backdrop) return box(g, 0, 0, width, height, INK.back);
+  put(backdrop, 0, 0);
+  const lit = lanes.map((_, i) => (down[i] ? 1 : Math.max(0, 1 - (now - (glow[i] ?? -1e9)) / 140)));
+  lit.forEach((value, i) => value && put(pictures[i].beam, columns[i].x, line - pictures[i].beam.h, value));
+  if (run) {
+    drawWords(now);
+    drawNotes(now);
+  }
+  box(g, left, line - 1, right - left, 5, COLORS.red);
+  box(g, left, line, right - left, 1.5, "#fff", .7);
+  if (run) drawHits(now);
+  lit.forEach((value, i) => i && value && put(pictures[i].lit, keys[i].x, keys[i].y, value));
+  drawDisc(lit[0]);
+}
+
+function drawDisc(lit) {
+  const { x, y, w, h } = keys[0], radius = disc.w / 2, mirror = set.side === "right";
+  if (lit && ![...fingers.values()].some((f) => !f.lane)) spin += .09 * lit; // turned by the game itself
+  g.save();
+  g.beginPath();
+  g.roundRect(x + 3, y + 3, w - 6, h - 6, 18);
+  g.clip();
+  g.translate(mirror ? x + w * .1 + radius : x + w * .9 - radius, y + h / 2);
+  g.rotate(mirror ? -spin : spin);
+  put(disc, -radius, -radius);
+  g.restore();
+  if (lit) {
+    g.globalAlpha = lit * .25;
+    round(g, x + 3, y + 3, w - 6, h - 6, 18, COLORS.red);
+    g.globalAlpha = 1;
+  }
 }
 
 function drawNotes(now) {
   const time = run.time, at = chart.beatAt(time);
   const beat = line / (set.visible * mainBpm / 60), top = at + line / beat + .3;
-  const y = (b) => line - (b - at) * beat, tall = Math.max(12, height / 75);
+  const y = (b) => line - (b - at) * beat, tall = noteTall();
   for (let i = Math.max(after(chart.bars, at, (b) => b.beat) - 1, 0); i < chart.bars.length && chart.bars[i].beat < top; i++) {
-    if (chart.bars[i].beat >= at) box(g, left, y(chart.bars[i].beat) - .5, right - left, 1, "#fff", .35);
+    if (chart.bars[i].beat >= at) box(g, left, y(chart.bars[i].beat) - .5, right - left, 1, "#fff", .16);
   }
   run.queues.forEach((queue, lane) => {
-    const { x, w } = columns[lane], color = lanes[lane].color;
+    const { x, w } = columns[lane], color = lanes[lane].color, note_ = pictures[lane].note;
     const body = (note, from) => {
       const end = Math.max(y(note.hold.end), 0);
-      box(g, x + w * .15, end, w * .7, Math.max(from - end, 0), color, run.held[lane] === note ? .8 : .45);
+      box(g, x + w * .14, end, w * .72, Math.max(from - end, 0), color, run.held[lane] === note ? .75 : .35);
     };
     if (run.held[lane]) body(run.held[lane], line);
     for (let i = run.next[lane]; i < queue.length && queue[i].beat < top; i++) {
       const note = queue[i];
       if (note.done) continue;
       const place = Math.min(y(note.beat), line + 4); // a note just missed waits at the line
-      if (note.hold) body(note, place);
-      box(g, x + 2, place - tall, w - 4, tall, color, note.time < time ? .5 : 1);
+      if (note.hold) body(note, place - tall / 2);
+      put(note_, x + 3, place - tall, note.time < time ? .45 : 1);
     }
-    const hit = flash[lane] ? 1 - (now - flash[lane].at) / 180 : 0;
-    if (hit > 0) box(g, x + 1, line - tall * 1.5, w - 2, tall * 1.5, flash[lane].color, hit * .9);
   });
-
-  const middle = (left + right) / 2, last = run.last;
-  if (run.combo > 1) label(g, middle, line * .5, String(run.combo), 56, "rgba(255,255,255,.85)", "center", true);
-  if (last && now - last.at < 600) {
-    const judge = JUDGES[last.judge] || { name: "Miss", color: COLORS.dim };
-    label(g, middle, line * .5 + 38, judge.name, 28, judge.color, "center", true);
-    if (last.judge && last.judge < MISS) {
-      label(g, middle, line * .5 + 62, last.error < 0 ? "Early" : "Late", 16, last.error < 0 ? COLORS.blue : COLORS.amber, "center", true);
-    }
-  }
-  if (run.assisted) label(g, left + 12, 28, run.assisted, 14, COLORS.dim, "left", true);
-  if (now - speedAt < 1200) label(g, middle, line * .2, showSpeed(set.visible), 24, COLORS.white, "center", true);
-  if (set.fps) label(g, left + 12, 50, `${rate} fps${screenRate()}`, 14, COLORS.dim, "left", true);
-  box(g, left, 0, (right - left) * Math.max(0, Math.min(1, time / chart.last)), 3, COLORS.white, .8);
 }
 
-function drawKeys(now) {
-  keys.forEach((key, i) => {
-    const lit = down[i] ? 1 : Math.max(0, 1 - (now - (glow[i] ?? -1e9)) / 120);
-    const shape = () => {
-      g.beginPath();
-      g.roundRect(key.x + 3, key.y + 3, key.w - 6, key.h - 6, 14);
-      g.fill();
-    };
-    g.fillStyle = "#2a2e38";
-    shape();
-    g.globalAlpha = .18 + lit * .72;
-    g.fillStyle = lanes[i].color;
-    shape();
+function drawHits(now) {
+  flash.forEach((hit, lane) => {
+    const part = hit ? (now - hit.at) / 220 : 1;
+    if (part >= 1) return;
+    const size = Math.min(columns[lane].w * 1.7, 180) * (.7 + part * .5), burst = bursts[hit.judge];
+    g.globalAlpha = (1 - part) ** 2;
+    g.drawImage(burst.image, columns[lane].x + (columns[lane].w - size) / 2, line - size / 2, size, size);
     g.globalAlpha = 1;
-    label(g, key.x + key.w / 2, key.y + key.h / 2 + 7, i ? lanes[i].name : "Scratch", i ? 20 : 15, lit > .5 ? COLORS.back : COLORS.white, "center", true);
   });
 }
 
-// Keys also light up in the menu, to try the layout.
+// Drawn before the notes, so that it never hides one.
+function drawWords(now) {
+  const middle = (left + right) / 2, last = run.last, since = last ? now - last.at : 1e9;
+  if (since < 700) {
+    const judge = JUDGES[last.judge] || { name: "Miss", color: COLORS.dim };
+    g.save();
+    g.translate(middle, line * .64);
+    const pop = 1 + .14 * Math.max(0, 1 - since / 90);
+    g.scale(pop, pop);
+    g.globalAlpha = Math.min(1, (700 - since) / 150);
+    label(g, 0, 0, run.combo > 1 ? `${judge.name} ${run.combo}` : judge.name, 46, judge.color, "center", true);
+    if (last.judge && last.judge < MISS) {
+      label(g, 0, -48, last.error < 0 ? "Early" : "Late", 18, last.error < 0 ? COLORS.blue : COLORS.amber, "center", true);
+    }
+    g.restore();
+  }
+  if (now - speedAt < 1200) {
+    const [seconds, green] = showSpeed(set.visible);
+    label(g, middle, line * .2, seconds, 30, "#fff", "center", true);
+    label(g, middle, line * .2 + 24, green, 16, COLORS.dim, "center");
+  }
+  label(g, left + 16, 38, String(run.points), 26, "#fff", "left", true);
+  label(g, left + 16, 58, run.assisted || "EX score", 13, COLORS.dim, "left");
+  if (set.fps) label(g, left + 16, 78, `${rate} fps${screenRate()}`, 13, COLORS.dim, "left");
+  box(g, left, 0, right - left, 4, "#fff", .12);
+  box(g, left, 0, (right - left) * Math.max(0, Math.min(1, run.time / chart.last)), 4, "#fff");
+}
+
+// The shape of the chosen chart: how many notes there are in each stretch of time.
+function drawWave() {
+  const node = $("wave"), wide = node.clientWidth, tall = node.clientHeight;
+  if (!chart || !wide || !tall) return;
+  const p = painter(node, wide, tall, scale), count = Math.floor(wide / 9), size = wide / count, part = chart.last / count;
+  const amounts = Array.from({ length: count }, (_, i) => after(chart.times, (i + 1) * part) - (i ? after(chart.times, i * part) : 0));
+  const most = Math.max(...amounts);
+  const color = getComputedStyle($("charts").querySelector('[aria-pressed="true"]')).getPropertyValue("--level").trim() || "#fff";
+  amounts.forEach((amount, i) => {
+    const high = Math.max(5, amount / most * tall);
+    p.globalAlpha = .35 + .65 * amount / most;
+    round(p, i * size + 1.5, (tall - high) / 2, size - 3, high, 3, color);
+  });
+}
+
+// Keys also light up beside the settings, to try the layout.
 function idle() {
   if (playing) return;
   draw();
@@ -492,6 +674,7 @@ async function begin(fresh) {
     console.error(error);
     $("status").textContent = "The sound could not start. Press Play again.";
     $("status").hidden = false;
+    show("menu");
     return;
   } finally {
     starting = false;
@@ -503,8 +686,7 @@ async function begin(fresh) {
   readClock();
   playing = true;
   frameAt = countFrom = counted = rate = 0;
-  $("menu").hidden = true;
-  $("tools").hidden = false;
+  show("");
   requestAnimationFrame(step);
 }
 
@@ -513,63 +695,59 @@ function halt() {
   stopMusic();
   fingers.clear();
   down.fill(0);
-  $("tools").hidden = true;
-  showSettings();
-  $("menu").hidden = false;
-  $("menu").scrollTop = 0;
+  showSettings(); // the speed may have changed
 }
 
 function pause() {
   if (!playing) return;
   halt();
-  $("results").hidden = true;
-  $("resume").hidden = false;
-  $("play").textContent = "Start over";
-  $("play").classList.remove("primary");
-  draw();
+  show("paused");
 }
 
-function reset() {
-  run = null;
-  $("results").hidden = $("resume").hidden = true;
-  $("play").textContent = "Play";
-  $("play").classList.add("primary");
-}
+const pairs = (rows) => rows.map(([name, value]) => {
+  const row = element("div");
+  row.append(element("dt", "", name), element("dd", "", String(value)));
+  return row;
+});
 
 function finish() {
-  const { counts, total, best, drops, early, late, errors, assisted, gaps, empty, judging } = run;
+  const { counts, total, best, drops, early, late, errors, assisted, gaps, empty, judging, points } = run;
   halt();
-  reset();
-  const points = counts.reduce((sum, n, i) => sum + n * (JUDGES[i]?.points || 0), 0);
+  run = null;
   const part = points / Math.max(total * 2, 1);
-  $("rate").textContent = `${GRADES[Math.floor(part * 9 + 1e-9)] || "AAA"} · ${(100 * part).toFixed(1)}%`;
+  $("played").textContent = `${titleOf(song)} · ${chartLabel(saved, song).name} ${saved.level ?? "?"}`;
+  $("grade").textContent = GRADES[Math.floor(part * 9 + 1e-9)] || "AAA";
+  $("rate").textContent = `${(100 * part).toFixed(1)}%`;
   $("how").textContent = [`EX score ${points} / ${total * 2}`, judging === "lr2" ? "LR2 judging" : "Touch judging", assisted]
     .filter(Boolean).join(" · ");
-  const rows = [...JUDGES.map((j, i) => [j.name, counts[i]]), ["Miss", counts[MISS]], ["Best combo", `${best} / ${total}`]];
-  if (judging === "lr2") rows.push(["Empty", empty]);
-  if (drops) rows.push(["Let go early", drops]);
-  $("counts").replaceChildren(...rows.map(([name, value]) => {
-    const row = element("div");
-    row.append(element("dt", "", name), element("dd", "", String(value)));
+  const names = [...JUDGES, { name: "Miss", color: COLORS.dim }];
+  $("counts").replaceChildren(...pairs(names.map((j, i) => [j.name, counts[i]])).map((row, i) => {
+    const bar = element("i");
+    bar.style.setProperty("--part", `${100 * counts[i] / Math.max(total, 1)}%`);
+    bar.style.setProperty("--bar", names[i].color);
+    row.firstChild.after(bar);
     return row;
   }));
+  const facts = [["Best combo", `${best} / ${total}`], ["Early", early], ["Late", late]];
+  if (judging === "lr2") facts.push(["Empty", empty]);
+  if (drops) facts.push(["Let go early", drops]);
+  $("facts").replaceChildren(...pairs(facts));
   // The usual error of the hits shows how far the touch offset is off.
   const middle = Math.round(errors.sort((a, b) => a - b)[errors.length >> 1] * 1000);
   const enough = errors.length >= 30;
-  $("timing").textContent = enough
-    ? `Early ${early}, late ${late}. Your hits are usually ${Math.abs(middle)} ms ${middle < 0 ? "early" : "late"}.` : "";
-  $("frames").textContent = frameFacts(gaps);
+  $("timing").textContent = !enough ? "" : middle
+    ? `Your hits are usually ${Math.abs(middle)} ms ${middle < 0 ? "early" : "late"}.` : "Your hits are usually right on time.";
+  $("frames").textContent = set.fps ? frameFacts(gaps) : "";
   const next = Math.max(-200, Math.min(200, Math.round((set.touch + middle) / 5) * 5));
   $("fix").hidden = !enough || next === set.touch;
   $("fix").textContent = `Set touch offset to ${next} ms`;
   $("fix").onclick = () => { change("touch", next); $("fix").hidden = true; };
-  $("results").hidden = false;
-  $("play").textContent = "Play again";
-  draw();
+  show("results");
+  $("results").querySelector(".page").scrollTop = 0;
 }
 
 function choose(index) {
-  const saved = song.charts[index];
+  saved = song.charts[index];
   chart = decode(saved);
   lanes = lanesFor(saved.keys);
   down.length = glow.length = flash.length = 0;
@@ -581,8 +759,9 @@ function choose(index) {
   }
   mainBpm = [...amounts].sort((a, b) => b[1] - a[1])[0][0];
   for (const button of $("charts").children) button.setAttribute("aria-pressed", String(Number(button.value) === index));
-  reset();
+  run = null;
   layOut();
+  drawWave();
 }
 
 async function load() {
@@ -602,9 +781,10 @@ async function load() {
   if (!usable.length) { $("status").textContent = "This test needs a chart with 5 or 7 keys."; return; }
   $("title").replaceWith(Object.assign(original("h1", "", titleOf(song)), { id: "title" }));
   $("artist").textContent = song.artist || "Unknown artist";
-  $("charts").replaceChildren(...usable.map(([saved, i]) => {
-    const { name } = chartLabel(saved, song);
-    const button = element("button", "", `${name} ${saved.level ?? "?"} · ${saved.notes} notes`);
+  $("charts").replaceChildren(...usable.map(([each, i]) => {
+    const { name, difficulty } = chartLabel(each, song);
+    const button = element("button", difficulty);
+    button.append(element("b", "", String(each.level ?? "?")), original("span", "", name), element("small", "", `${each.notes} notes`));
     button.type = "button";
     button.value = i;
     button.addEventListener("click", () => choose(i));
@@ -615,6 +795,7 @@ async function load() {
   choose(first[1]);
 
   $("status").textContent = "Loading the music…";
+  document.fonts.load('700 17px "Google Sans"').then(layOut, () => {}); // the keys are drawn with it
   audio = new AudioContext({ latencyHint: "interactive" });
   // A call or another app may take the sound away.
   audio.addEventListener("statechange", () => audio.state !== "running" && pause());
@@ -634,6 +815,10 @@ async function load() {
 
 $("play").addEventListener("click", () => begin(true));
 $("resume").addEventListener("click", () => begin(false));
+$("done").addEventListener("click", goBack);
+for (const [name, act] of [["again", () => begin(true)], ["options", openSettings], ["leave", leave]]) {
+  for (const node of document.querySelectorAll(`.${name}`)) node.addEventListener("click", act);
+}
 $("pause").addEventListener("click", pause);
 // While other fingers are on the keys the browser makes no click, so these act on the touch.
 for (const [id, way] of [["faster", -1], ["slower", 1]]) {
@@ -641,6 +826,6 @@ for (const [id, way] of [["faster", -1], ["slower", 1]]) {
   $(id).addEventListener("click", (event) => event.detail || setSpeed(way)); // from a keyboard
 }
 document.addEventListener("visibilitychange", () => document.hidden && pause());
-new ResizeObserver(layOut).observe(canvas);
+new ResizeObserver(() => { layOut(); drawWave(); }).observe(canvas);
 showSettings();
 load();

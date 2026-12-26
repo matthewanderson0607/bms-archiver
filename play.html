@@ -6,41 +6,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0e0f13">
-<link rel="stylesheet" href="css/play.css?v=7c8220dd">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="stylesheet" href="css/play.css?v=a549de9e">
 <script src="js/common.js?v=5e6f1126" defer></script>
 <script src="js/notes.js?v=ae2f9cbb" defer></script>
-<script src="js/play.js?v=2759d517" defer></script>
+<script src="js/play.js?v=e9138742" defer></script>
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+</svg>
 <canvas id="game" aria-label="Falling notes above, keys to press below"></canvas>
 <div id="tools" hidden>
-  <button id="slower" type="button" aria-label="Slower notes">−</button>
-  <button id="faster" type="button" aria-label="Faster notes">+</button>
-  <button id="pause" type="button">Pause</button>
+  <button id="slower" class="round" type="button" aria-label="Slower notes"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+  <button id="faster" class="round" type="button" aria-label="Faster notes"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button id="pause" class="round" type="button" aria-label="Pause"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
 </div>
-<main id="menu">
-  <header>
-    <h1 id="title">Play test</h1>
-    <p id="artist"></p>
-  </header>
-  <p id="status" role="status">Loading…</p>
-  <section id="results" aria-label="Result" hidden>
+
+<main id="menu" class="screen">
+  <div class="page">
+    <header>
+      <canvas id="wave" aria-hidden="true"></canvas>
+      <h1 id="title">Play test</h1>
+      <p id="artist"></p>
+    </header>
+    <p id="status" role="status">Loading…</p>
+    <div id="charts" role="group" aria-label="Chart"></div>
+    <p id="credit"></p>
+  </div>
+  <footer>
+    <div id="quick"></div>
+    <div class="actions">
+      <button id="play" class="primary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+      <button class="round options" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </div>
+  </footer>
+</main>
+
+<section id="paused" class="screen" aria-label="Paused" hidden>
+  <div class="card">
+    <h2>Paused</h2>
+    <button id="resume" class="primary" type="button">Resume</button>
+    <button class="again" type="button">Start over</button>
+    <button class="options" type="button">Settings</button>
+    <button class="leave" type="button">Choose a chart</button>
+  </div>
+</section>
+
+<section id="results" class="screen" aria-label="Result" hidden>
+  <div class="page">
+    <p id="played"></p>
+    <p id="grade"></p>
     <p id="rate"></p>
     <p id="how"></p>
     <dl id="counts"></dl>
-    <p id="timing"></p>
+    <dl id="facts"></dl>
+    <div id="advice">
+      <p id="timing"></p>
+      <button id="fix" type="button" hidden></button>
+    </div>
     <p id="frames"></p>
-    <button id="fix" type="button" hidden></button>
-  </section>
-  <div id="charts" role="group" aria-label="Chart"></div>
-  <div id="actions">
-    <button id="resume" class="primary" type="button" hidden>Resume</button>
-    <button id="play" class="primary" type="button" disabled>Play</button>
   </div>
+  <footer>
+    <div class="actions">
+      <button class="again primary" type="button">Play again</button>
+      <button class="leave" type="button">Choose a chart</button>
+    </div>
+  </footer>
+</section>
+
+<section id="options" class="screen" aria-label="Settings" hidden>
+  <header>
+    <h2>Settings</h2>
+    <button id="done" class="primary" type="button">Done</button>
+  </header>
+  <p id="later" hidden>Judging, auto scratch and autoplay change when you start over.</p>
   <div id="settings"></div>
-  <p id="credit"></p>
-</main>
+</section>
 <noscript><p>This page needs JavaScript.</p></noscript>
 </body>
 </html>

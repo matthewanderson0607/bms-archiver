@@ -115,13 +115,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Back pauses a song first, and leaves the app from the menu. */
+    /** Back pauses a song or closes a screen first, and leaves the app from the list of charts. */
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("playing ? (pause(), true) : false", new ValueCallback<String>() {
+        web.evaluateJavascript("goBack()", new ValueCallback<String>() {
             @Override
-            public void onReceiveValue(String paused) {
-                if (!"true".equals(paused)) finish();
+            public void onReceiveValue(String handled) {
+                if (!"true".equals(handled)) finish();
             }
         });
     }
