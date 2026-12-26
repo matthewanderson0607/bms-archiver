@@ -3,23 +3,30 @@
 // A test of playing on a tablet held upright: notes fall above, the keys are below.
 // The music is one mixed file, so a key makes no sound of its own.
 const DEFAULT_SONG = "f05634dc87d146c2";
-// Largest distance from a note in seconds, and what it adds to the score.
 const JUDGES = [
-  { name: "Perfect", within: .025, points: 2, color: COLORS.white },
-  { name: "Great", within: .055, points: 1, color: COLORS.yellow },
-  { name: "Good", within: .1, points: 0, color: COLORS.green },
-  { name: "Bad", within: .16, points: 0, color: COLORS.red },
+  { name: "Perfect", points: 2, color: COLORS.white },
+  { name: "Great", points: 1, color: COLORS.yellow },
+  { name: "Good", points: 0, color: COLORS.green },
+  { name: "Bad", points: 0, color: COLORS.red },
 ];
-const WINDOW = JUDGES[3].within, MISS = 4;
+const BAD = 3, MISS = 4;
+// Largest distance from a note for each of them, in seconds. LR2 has a set for each #RANK;
+// the saved charts do not hold #RANK, so this is its EASY set, which most charts use.
+const WINDOWS = { touch: [.025, .055, .1, .16], lr2: [.021, .06, .12, .2] };
+const EMPTY = 1; // LR2: a press with no note to judge counts when one comes within this time
+const GRADES = ["F", "F", "E", "D", "C", "B", "A", "AA", "AAA"]; // by ninths of the best score
 const KEYBOARD = { 7: ["ShiftLeft", "KeyS", "KeyD", "KeyF", "Space", "KeyJ", "KeyK", "KeyL"],
   5: ["ShiftLeft", "KeyD", "KeyF", "Space", "KeyJ", "KeyK"] };
 
 /* Settings, kept in this browser */
 
 const STORE = "bms-play-test";
+// Arcade games show the time in view as a green number: 600 for one second.
+const showSpeed = (v) => `${v.toFixed(2)} s · ${Math.round(v * 600)}`;
 const on = [[false, "Off"], [true, "On"]];
 const SETTINGS = [
-  { id: "visible", name: "Note time", hint: "How long a note is in view. Less is faster.", value: .8, min: .3, max: 2, step: .05, show: (v) => `${v.toFixed(2)} s` },
+  { id: "visible", name: "Note time", hint: "Time in view, and as a green number. Less is faster.", value: .8, min: .2, max: 2, step: .02, show: showSpeed },
+  { id: "judge", name: "Judging", hint: "LR2 (Easy) also counts empty presses.", value: "touch", choices: [["touch", "Touch"], ["lr2", "LR2"]] },
   { id: "layout", name: "Keys", value: "rows", choices: [["rows", "Two rows"], ["even", "One row"]] },
   { id: "height", name: "Key height", value: 37, min: 20, max: 55, step: 1, show: (v) => `${v}%` },
   { id: "side", name: "Scratch side", value: "left", choices: [["left", "Left"], ["right", "Right"]] },
@@ -38,9 +45,13 @@ try {
   }
 } catch { /* storage is off or empty */ }
 
-function change(id, value) {
+function keep(id, value) {
   set[id] = value;
   try { localStorage.setItem(STORE, JSON.stringify(set)); } catch { /* not kept */ }
+}
+
+function change(id, value) {
+  keep(id, value);
   showSettings();
   layOut();
 }
@@ -175,7 +186,7 @@ function newRun() {
     queues, next: lanes.map(() => 0), held: lanes.map(() => null), mine: lanes.map((_, i) => mine(i)),
     total: queues.reduce((sum, q, i) => sum + (mine(i) || set.auto ? q.length : 0), 0),
     counts: [0, 0, 0, 0, 0], early: 0, late: 0, errors: [], drops: 0,
-    combo: 0, best: 0, last: null, time: -2, gaps: [], assisted: set.auto ? "Autoplay" : set.autoScratch ? "Auto scratch" : "",
+    combo: 0, best: 0, last: null, empty: 0, judging: set.judge, within: WINDOWS[set.judge], time: -2, gaps: [], assisted: set.auto ? "Autoplay" : set.autoScratch ? "Auto scratch" : "",
   };
 }
 
@@ -201,7 +212,7 @@ function press(lane, ms) {
   let i = run.next[lane];
   while (queue[i]?.done) i += 1;
   // A note that is already well past gives way to a nearer one after it.
-  while (queue[i + 1] && time - queue[i].time > JUDGES[2].within
+  while (queue[i + 1] && time - queue[i].time > run.within[2]
     && Math.abs(time - queue[i + 1].time) < time - queue[i].time) {
     score(lane, queue[i], MISS, 0);
     i += 1;
@@ -209,8 +220,11 @@ function press(lane, ms) {
   run.next[lane] = i;
   const note = queue[i];
   if (!note) return;
-  const error = time - note.time, judge = JUDGES.findIndex((j) => Math.abs(error) <= j.within);
-  if (judge < 0) return;
+  const error = time - note.time, judge = run.within.findIndex((most) => Math.abs(error) <= most);
+  if (judge < 0) {
+    if (run.judging === "lr2" && error < 0 && error >= -EMPTY) run.empty += 1; // keeps the combo
+    return;
+  }
   score(lane, note, judge, error);
   run.next[lane] += 1;
   run.errors.push(error);
@@ -221,7 +235,7 @@ function release(lane, ms) {
   const note = run && run.held[lane];
   if (!note || !playing || !lane || !run.mine[lane]) return;
   run.held[lane] = null;
-  if (songTime(ms) - set.touch / 1000 >= note.hold.endTime - WINDOW) return;
+  if (songTime(ms) - set.touch / 1000 >= note.hold.endTime - run.within[BAD]) return;
   run.drops += 1;
   run.combo = 0;
   run.last = { judge: MISS, error: 0, at: performance.now() };
@@ -229,7 +243,7 @@ function release(lane, ms) {
 
 function passNotes(time) {
   run.queues.forEach((queue, lane) => {
-    const mine = run.mine[lane], limit = mine ? time - set.touch / 1000 - WINDOW : time;
+    const mine = run.mine[lane], limit = mine ? time - set.touch / 1000 - run.within[BAD] : time;
     let i = run.next[lane];
     for (; queue[i] && (queue[i].done || queue[i].time < limit); i++) {
       if (queue[i].done) continue;
@@ -293,6 +307,10 @@ canvas.addEventListener("touchstart", (event) => event.cancelable && event.preve
 addEventListener("contextmenu", (event) => event.preventDefault());
 addEventListener("keydown", (event) => {
   if (event.code === "Escape" && playing) return pause();
+  if (playing && (event.code === "ArrowUp" || event.code === "ArrowDown")) {
+    event.preventDefault();
+    return setSpeed(event.code === "ArrowUp" ? -1 : 1);
+  }
   const lane = (KEYBOARD[lanes.length - 1] || []).indexOf(event.code);
   if (!playing || lane < 0) return;
   event.preventDefault();
@@ -354,6 +372,7 @@ function drawNotes(now) {
     }
   }
   if (run.assisted) label(g, left + 12, 28, run.assisted, 14, COLORS.dim, "left", true);
+  if (now - speedAt < 1200) label(g, middle, line * .2, showSpeed(set.visible), 24, COLORS.white, "center", true);
   if (set.fps) label(g, left + 12, 50, `${rate} fps${screenRate()}`, 14, COLORS.dim, "left", true);
   box(g, left, 0, (right - left) * Math.max(0, Math.min(1, time / chart.last)), 3, COLORS.white, .8);
 }
@@ -384,6 +403,14 @@ function idle() {
 }
 
 /* Playing */
+
+// Faster or slower notes during a song. The menu is brought up to date when it opens.
+let speedAt = -1e9;
+function setSpeed(way) {
+  const { min, max, step: by } = SETTINGS.find((s) => s.id === "visible");
+  keep("visible", Math.max(min, Math.min(max, Math.round((set.visible + way * by) * 100) / 100)));
+  speedAt = performance.now();
+}
 
 // Real frames, counted from the times the browser gives for them.
 let frameAt = 0, rate = 0, counted = 0, countFrom = 0;
@@ -443,7 +470,7 @@ async function begin(fresh) {
   playing = true;
   frameAt = countFrom = counted = rate = 0;
   $("menu").hidden = true;
-  $("pause").hidden = false;
+  $("tools").hidden = false;
   requestAnimationFrame(step);
 }
 
@@ -452,7 +479,8 @@ function halt() {
   stopMusic();
   fingers.clear();
   down.fill(0);
-  $("pause").hidden = true;
+  $("tools").hidden = true;
+  showSettings();
   $("menu").hidden = false;
   $("menu").scrollTop = 0;
 }
@@ -475,12 +503,16 @@ function reset() {
 }
 
 function finish() {
-  const { counts, total, best, drops, early, late, errors, assisted, gaps } = run;
+  const { counts, total, best, drops, early, late, errors, assisted, gaps, empty, judging } = run;
   halt();
   reset();
   const points = counts.reduce((sum, n, i) => sum + n * (JUDGES[i]?.points || 0), 0);
-  $("rate").textContent = `${(100 * points / Math.max(total * 2, 1)).toFixed(1)}%${assisted ? ` · ${assisted}` : ""}`;
+  const part = points / Math.max(total * 2, 1);
+  $("rate").textContent = `${GRADES[Math.floor(part * 9 + 1e-9)] || "AAA"} · ${(100 * part).toFixed(1)}%`;
+  $("how").textContent = [`EX score ${points} / ${total * 2}`, judging === "lr2" ? "LR2 judging" : "Touch judging", assisted]
+    .filter(Boolean).join(" · ");
   const rows = [...JUDGES.map((j, i) => [j.name, counts[i]]), ["Miss", counts[MISS]], ["Best combo", `${best} / ${total}`]];
+  if (judging === "lr2") rows.push(["Empty", empty]);
   if (drops) rows.push(["Let go early", drops]);
   $("counts").replaceChildren(...rows.map(([name, value]) => {
     const row = element("div");
@@ -569,6 +601,11 @@ async function load() {
 $("play").addEventListener("click", () => begin(true));
 $("resume").addEventListener("click", () => begin(false));
 $("pause").addEventListener("click", pause);
+// While other fingers are on the keys the browser makes no click, so these act on the touch.
+for (const [id, way] of [["faster", -1], ["slower", 1]]) {
+  $(id).addEventListener("pointerdown", () => setSpeed(way));
+  $(id).addEventListener("click", (event) => event.detail || setSpeed(way)); // from a keyboard
+}
 document.addEventListener("visibilitychange", () => document.hidden && pause());
 new ResizeObserver(layOut).observe(canvas);
 showSettings();

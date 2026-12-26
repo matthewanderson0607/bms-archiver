@@ -12,12 +12,13 @@ button { min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 1.375re
 button:disabled { opacity: .4; cursor: default; }
 button[aria-pressed="true"], .primary { background: var(--ink); color: #111; font-weight: 600; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-#pause { position: fixed; top: calc(.5rem + env(safe-area-inset-top)); right: calc(.5rem + env(safe-area-inset-right)); opacity: .7; }
+#tools { position: fixed; display: flex; gap: .5rem; top: calc(.5rem + env(safe-area-inset-top)); right: calc(.5rem + env(safe-area-inset-right)); opacity: .7; }
+#slower, #faster { width: 2.75rem; padding: 0; font-size: 1.25rem; }
 
 /* The menu covers the notes; where there is room, the keys below stay in view to try out. */
 #menu { position: fixed; inset: 0 0 auto; height: var(--menu, 100%); max-width: 40rem; margin: 0 auto; padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 1.25rem; overflow-y: auto; background: var(--card); border-radius: 0 0 1.75rem 1.75rem; }
 h1 { margin: 0; font-size: 1.75rem; line-height: 1.1; }
-#artist, #status, #credit, #timing, #frames { margin: .25rem 0; color: var(--muted); }
+#artist, #status, #credit, #timing, #frames, #how { margin: .25rem 0; color: var(--muted); }
 #credit { margin-top: 1rem; font-size: .8125rem; }
 #charts, #actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 #charts button { flex: 1 1 auto; }
@@ -26,7 +27,7 @@ h1 { margin: 0; font-size: 1.75rem; line-height: 1.1; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .375rem 0; }
 .setting small { display: block; color: var(--muted); font-size: .8125rem; }
 .setting > div:last-child { display: flex; flex: none; align-items: center; gap: .25rem; }
-.setting output { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.setting output { min-width: 7rem; text-align: center; font-variant-numeric: tabular-nums; }
 .setting .step { width: 2.75rem; padding: 0; font-size: 1.25rem; }
 #rate { margin: .5rem 0 0; font-size: 2.5rem; font-weight: 700; line-height: 1.1; }
 #counts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0; }

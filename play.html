@@ -7,14 +7,18 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0e0f13">
-<link rel="stylesheet" href="css/play.css?v=7e3c46ae">
+<link rel="stylesheet" href="css/play.css?v=7c8220dd">
 <script src="js/common.js?v=5e6f1126" defer></script>
 <script src="js/notes.js?v=ae2f9cbb" defer></script>
-<script src="js/play.js?v=1eff86a4" defer></script>
+<script src="js/play.js?v=764beca6" defer></script>
 </head>
 <body>
 <canvas id="game" aria-label="Falling notes above, keys to press below"></canvas>
-<button id="pause" type="button" hidden>Pause</button>
+<div id="tools" hidden>
+  <button id="slower" type="button" aria-label="Slower notes">−</button>
+  <button id="faster" type="button" aria-label="Faster notes">+</button>
+  <button id="pause" type="button">Pause</button>
+</div>
 <main id="menu">
   <header>
     <h1 id="title">Play test</h1>
@@ -23,6 +27,7 @@
   <p id="status" role="status">Loading…</p>
   <section id="results" aria-label="Result" hidden>
     <p id="rate"></p>
+    <p id="how"></p>
     <dl id="counts"></dl>
     <p id="timing"></p>
     <p id="frames"></p>
