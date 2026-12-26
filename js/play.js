@@ -169,7 +169,7 @@ function layOut() {
       return i % 2 ? { x: from + (i - 1) / 2 * size, y: top + tall * .46, w: size, h: tall * .54 }
         : { x: from + (i / 2 - .42) * size, y: top, w: size * .84, h: tall * .46 };
     });
-    makePictures();
+    makeBackdrop();
   }
   draw();
 }
@@ -365,7 +365,7 @@ canvas.addEventListener("pointermove", (event) => {
   const finger = fingers.get(event.pointerId);
   if (!finger) return;
   if (!finger.lane) {
-    spin += (event.clientY - finger.y) / 160;
+    spin += event.clientY - finger.y;
     finger.y = event.clientY;
   }
   if (finger.lane) {
@@ -402,22 +402,11 @@ addEventListener("keydown", (event) => {
 });
 addEventListener("keyup", (event) => lift(event.code, event.timeStamp));
 
-/* Drawing. Everything with soft edges is a picture made once for each size; a frame only places them. */
+/* Drawing. Flat, like the website: tone against tone, with no gradients, glow or shadows. */
 
-let backdrop, pictures = [], disc, bursts = [], spin = 0;
-const noteTall = () => Math.max(14, Math.round(height / 64));
-
-function picture(w, h, paint) {
-  const image = document.createElement("canvas");
-  paint(painter(image, Math.max(w, 1), Math.max(h, 1), scale));
-  return { image, w, h };
-}
-
-function put(p, x, y, alpha = 1) {
-  g.globalAlpha = alpha;
-  g.drawImage(p.image, x, y, p.w, p.h);
-  g.globalAlpha = 1;
-}
+let backdrop, spin = 0; // the still parts, drawn once for each size
+const noteTall = () => Math.max(12, Math.round(height / 80));
+const INK = { back: "#0e0f13", field: "#15161b", scratch: "#1b1c22", key: "#26282f", second: "#1f2127", edge: "#0e0f13" };
 
 function round(p, x, y, w, h, radius, fill) {
   p.fillStyle = fill;
@@ -426,110 +415,45 @@ function round(p, x, y, w, h, radius, fill) {
   p.fill();
 }
 
-function fade(p, height_, ...stops) {
-  const colors = p.createLinearGradient(0, 0, 0, height_);
-  stops.forEach((color, i) => colors.addColorStop(i / (stops.length - 1), color));
-  return colors;
+function drawKey(p, i, lit) {
+  const { x, y, w, h } = keys[i], color = lanes[i].color;
+  round(p, x + 3, y + 3, w - 6, h - 6, 14, lit ? color : i % 2 ? INK.key : INK.second);
+  label(p, x + w / 2, y + h - 24, lanes[i].name, 18, lit ? "#111" : color, "center", true);
 }
 
-const INK = { back: "#0b0c0f", field: "#111217", lane: "#15171d", slot: "#101116", edge: "rgba(255,255,255,.07)" };
-
-function paintKey(p, i, lit) {
-  const { w, h } = keys[i], color = lanes[i].color;
-  round(p, 3, 3, w - 6, h - 6, 18, lit ? color : "#17191f");                      // the side of the key
-  round(p, 3, 3, w - 6, h - 12, 18, lit ? color : fade(p, h, "#353943", "#272a32")); // its face
-  if (lit) round(p, 3, 3, w - 6, h - 12, 18, fade(p, h, "rgba(255,255,255,.35)", "rgba(255,255,255,0)"));
-  round(p, w * .3, h - 32, w * .4, 6, 3, lit ? "rgba(0,0,0,.35)" : color);
-  label(p, w / 2, h - 46, lanes[i].name, 17, lit ? "#111" : COLORS.dim, "center", true);
-}
-
-function makePictures() {
-  backdrop = picture(width, height, (p) => {
-    box(p, 0, 0, width, height, INK.back);
-    box(p, left, 0, right - left, line, INK.field);
-    columns.forEach(({ x, w }, i) => {
-      if (i % 2 === 0) box(p, x, 0, w, line, i ? INK.lane : "#1a1216");
-      box(p, x, 0, 1, line, INK.edge);
-    });
-    box(p, right - 1, 0, 1, line, INK.edge);
-    const { x, y, w, h } = keys[0];
-    round(p, x + 3, y + 3, w - 6, h - 6, 18, INK.slot);
-    keys.forEach((key, i) => {
-      if (!i) return;
-      p.save();
-      p.translate(key.x, key.y);
-      paintKey(p, i, false);
-      p.restore();
-    });
-  });
-  const tall = noteTall();
-  pictures = lanes.map((lane, i) => ({
-    note: picture(columns[i].w - 6, tall, (p) => {
-      const w = columns[i].w - 6;
-      round(p, 0, 0, w, tall, 5, lane.color);
-      round(p, 0, 0, w, tall, 5, fade(p, tall, "rgba(255,255,255,.55)", "rgba(255,255,255,0)", "rgba(0,0,0,.3)"));
-    }),
-    beam: picture(columns[i].w, line * .5, (p) => {
-      p.fillStyle = fade(p, line * .5, `${lane.color}00`, `${lane.color}14`, `${lane.color}80`);
-      p.fillRect(0, 0, columns[i].w, line * .5);
-    }),
-    lit: i ? picture(keys[i].w, keys[i].h, (p) => paintKey(p, i, true)) : null,
-  }));
-  const size = 180;
-  bursts = JUDGES.map(({ color }) => picture(size, size, (p) => {
-    const colors = p.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    [["#ffffff", 0], [`${color}cc`, .18], [`${color}33`, .5], [`${color}00`, 1]].forEach(([c, at]) => colors.addColorStop(at, c));
-    p.fillStyle = colors;
-    p.fillRect(0, 0, size, size);
-  }));
-  const radius = Math.min(keys[0].h * .52, keys[0].w * 1.6);
-  disc = picture(radius * 2, radius * 2, (p) => {
-    p.translate(radius, radius);
-    const ring = (r, color) => { p.fillStyle = color; p.beginPath(); p.arc(0, 0, r, 0, 7); p.fill(); };
-    ring(radius, COLORS.red);
-    ring(radius - 5, "#2c2f38");
-    for (let r = radius * .86, i = 0; r > radius * .36; r -= 5, i++) ring(r, i % 2 ? "#1d1f26" : "#23262e");
-    ring(radius * .3, "#353943");
-    for (let i = 0; i < 24; i++) { // marks that show it turning
-      p.rotate(Math.PI / 12);
-      round(p, radius * .89, -2, radius * .065, 4, 2, i % 6 ? "#5a5f6c" : "#fff");
-    }
-  });
+function makeBackdrop() {
+  backdrop = document.createElement("canvas");
+  const p = painter(backdrop, width, height, scale);
+  box(p, 0, 0, width, height, INK.back);
+  columns.forEach(({ x, w }, i) => box(p, x + .5, 0, w - 1, line, i ? INK.field : INK.scratch));
+  keys.forEach((key, i) => i && drawKey(p, i, false));
 }
 
 function draw() {
   if (!g || screen === "menu" || screen === "results") return;
   const now = performance.now();
   if (!chart || !backdrop) return box(g, 0, 0, width, height, INK.back);
-  put(backdrop, 0, 0);
-  const lit = lanes.map((_, i) => (down[i] ? 1 : Math.max(0, 1 - (now - (glow[i] ?? -1e9)) / 140)));
-  lit.forEach((value, i) => value && put(pictures[i].beam, columns[i].x, line - pictures[i].beam.h, value));
+  g.drawImage(backdrop, 0, 0, width, height);
+  const lit = lanes.map((_, i) => down[i] > 0 || now - (glow[i] ?? -1e9) < 70);
+  lit.forEach((on, i) => on && box(g, columns[i].x + .5, 0, columns[i].w - 1, line, lanes[i].color, .1));
   if (run) {
     drawWords(now);
     drawNotes(now);
   }
-  box(g, left, line - 1, right - left, 5, COLORS.red);
-  box(g, left, line, right - left, 1.5, "#fff", .7);
+  box(g, left, line, right - left, 3, COLORS.red);
   if (run) drawHits(now);
-  lit.forEach((value, i) => i && value && put(pictures[i].lit, keys[i].x, keys[i].y, value));
-  drawDisc(lit[0]);
+  lit.forEach((on, i) => i && on && drawKey(g, i, true));
+  drawScratch(lit[0]);
 }
 
-function drawDisc(lit) {
-  const { x, y, w, h } = keys[0], radius = disc.w / 2, mirror = set.side === "right";
-  if (lit && ![...fingers.values()].some((f) => !f.lane)) spin += .09 * lit; // turned by the game itself
-  g.save();
-  g.beginPath();
-  g.roundRect(x + 3, y + 3, w - 6, h - 6, 18);
-  g.clip();
-  g.translate(mirror ? x + w * .1 + radius : x + w * .9 - radius, y + h / 2);
-  g.rotate(mirror ? -spin : spin);
-  put(disc, -radius, -radius);
-  g.restore();
-  if (lit) {
-    g.globalAlpha = lit * .25;
-    round(g, x + 3, y + 3, w - 6, h - 6, 18, COLORS.red);
-    g.globalAlpha = 1;
+// Lines that move with the finger show the scratch turning.
+function drawScratch(lit) {
+  const { x, y, w, h } = keys[0], gap = 56;
+  if (lit && ![...fingers.values()].some((f) => !f.lane)) spin += 6; // turned by the game itself
+  round(g, x + 3, y + 3, w - 6, h - 6, 14, lit ? COLORS.red : INK.key);
+  const from = ((spin % gap) + gap) % gap;
+  for (let at = from; at < h - 6; at += gap) {
+    if (at > 14 && at < h - 20) box(g, x + w * .3, y + 3 + at, w * .4, 3, lit ? "#111" : COLORS.dim, .4);
   }
 }
 
@@ -541,48 +465,37 @@ function drawNotes(now) {
     if (chart.bars[i].beat >= at) box(g, left, y(chart.bars[i].beat) - .5, right - left, 1, "#fff", .16);
   }
   run.queues.forEach((queue, lane) => {
-    const { x, w } = columns[lane], color = lanes[lane].color, note_ = pictures[lane].note;
+    const { x, w } = columns[lane], color = lanes[lane].color;
     const body = (note, from) => {
       const end = Math.max(y(note.hold.end), 0);
-      box(g, x + w * .14, end, w * .72, Math.max(from - end, 0), color, run.held[lane] === note ? .75 : .35);
+      box(g, x + 2, end, w - 4, Math.max(from - end, 0), color, run.held[lane] === note ? .75 : .35);
     };
     if (run.held[lane]) body(run.held[lane], line);
     for (let i = run.next[lane]; i < queue.length && queue[i].beat < top; i++) {
       const note = queue[i];
       if (note.done) continue;
       const place = Math.min(y(note.beat), line + 4); // a note just missed waits at the line
-      if (note.hold) body(note, place - tall / 2);
-      put(note_, x + 3, place - tall, note.time < time ? .45 : 1);
+      if (note.hold) body(note, place - tall);
+      box(g, x + 2, place - tall, w - 4, tall, color, note.time < time ? .45 : 1);
     }
   });
 }
 
 function drawHits(now) {
-  flash.forEach((hit, lane) => {
-    const part = hit ? (now - hit.at) / 220 : 1;
-    if (part >= 1) return;
-    const size = Math.min(columns[lane].w * 1.7, 180) * (.7 + part * .5), burst = bursts[hit.judge];
-    g.globalAlpha = (1 - part) ** 2;
-    g.drawImage(burst.image, columns[lane].x + (columns[lane].w - size) / 2, line - size / 2, size, size);
-    g.globalAlpha = 1;
+  const tall = noteTall();
+  flash.forEach((hit, lane) => { // the line takes the color of the judgment for a moment
+    if (hit && now - hit.at < 110) box(g, columns[lane].x + 2, line - tall / 2, columns[lane].w - 4, tall + 3, JUDGES[hit.judge].color);
   });
 }
 
 // Drawn before the notes, so that it never hides one.
 function drawWords(now) {
   const middle = (left + right) / 2, last = run.last, since = last ? now - last.at : 1e9;
-  if (since < 700) {
+  if (since < 600) {
     const judge = JUDGES[last.judge] || { name: "Miss", color: COLORS.dim };
-    g.save();
-    g.translate(middle, line * .64);
-    const pop = 1 + .14 * Math.max(0, 1 - since / 90);
-    g.scale(pop, pop);
-    g.globalAlpha = Math.min(1, (700 - since) / 150);
-    label(g, 0, 0, run.combo > 1 ? `${judge.name} ${run.combo}` : judge.name, 46, judge.color, "center", true);
-    if (last.judge && last.judge < MISS) {
-      label(g, 0, -48, last.error < 0 ? "Early" : "Late", 18, last.error < 0 ? COLORS.blue : COLORS.amber, "center", true);
-    }
-    g.restore();
+    const y = line * .64;
+    label(g, middle, y, run.combo > 1 ? `${judge.name} ${run.combo}` : judge.name, 36, judge.color, "center", true);
+    if (last.judge && last.judge < MISS) label(g, middle, y - 38, last.error < 0 ? "Early" : "Late", 16, COLORS.dim, "center", true);
   }
   if (now - speedAt < 1200) {
     const [seconds, green] = showSpeed(set.visible);
@@ -600,14 +513,13 @@ function drawWords(now) {
 function drawWave() {
   const node = $("wave"), wide = node.clientWidth, tall = node.clientHeight;
   if (!chart || !wide || !tall) return;
-  const p = painter(node, wide, tall, scale), count = Math.floor(wide / 9), size = wide / count, part = chart.last / count;
+  const p = painter(node, wide, tall, scale), count = Math.floor(wide / 6), size = wide / count, part = chart.last / count;
   const amounts = Array.from({ length: count }, (_, i) => after(chart.times, (i + 1) * part) - (i ? after(chart.times, i * part) : 0));
   const most = Math.max(...amounts);
-  const color = getComputedStyle($("charts").querySelector('[aria-pressed="true"]')).getPropertyValue("--level").trim() || "#fff";
+  const color = getComputedStyle(node).color;
   amounts.forEach((amount, i) => {
-    const high = Math.max(5, amount / most * tall);
-    p.globalAlpha = .35 + .65 * amount / most;
-    round(p, i * size + 1.5, (tall - high) / 2, size - 3, high, 3, color);
+    const high = Math.max(2, amount / most * tall);
+    box(p, i * size + 1, tall - high, size - 2, high, color);
   });
 }
 
