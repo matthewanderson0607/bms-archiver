@@ -25,6 +25,7 @@ const SETTINGS = [
   { id: "side", name: "Scratch side", value: "left", choices: [["left", "Left"], ["right", "Right"]] },
   { id: "autoScratch", name: "Auto scratch", value: false, choices: on },
   { id: "auto", name: "Autoplay", value: false, choices: on },
+  { id: "fps", name: "Show FPS", value: true, choices: on },
   { id: "music", name: "Music offset", hint: "Notes come before the sound: raise it.", value: 0, min: -300, max: 500, step: 5, show: (v) => `${v} ms` },
   { id: "touch", name: "Touch offset", hint: "Your hits are judged late: raise it.", value: 0, min: -200, max: 200, step: 5, show: (v) => `${v} ms` },
 ];
@@ -174,7 +175,7 @@ function newRun() {
     queues, next: lanes.map(() => 0), held: lanes.map(() => null), mine: lanes.map((_, i) => mine(i)),
     total: queues.reduce((sum, q, i) => sum + (mine(i) || set.auto ? q.length : 0), 0),
     counts: [0, 0, 0, 0, 0], early: 0, late: 0, errors: [], drops: 0,
-    combo: 0, best: 0, last: null, time: -2, assisted: set.auto ? "Autoplay" : set.autoScratch ? "Auto scratch" : "",
+    combo: 0, best: 0, last: null, time: -2, gaps: [], assisted: set.auto ? "Autoplay" : set.autoScratch ? "Auto scratch" : "",
   };
 }
 
@@ -353,6 +354,7 @@ function drawNotes(now) {
     }
   }
   if (run.assisted) label(g, left + 12, 28, run.assisted, 14, COLORS.dim, "left", true);
+  if (set.fps) label(g, left + 12, 50, `${rate} fps${screenRate()}`, 14, COLORS.dim, "left", true);
   box(g, left, 0, (right - left) * Math.max(0, Math.min(1, time / chart.last)), 3, COLORS.white, .8);
 }
 
@@ -383,8 +385,30 @@ function idle() {
 
 /* Playing */
 
-function step() {
+// Real frames, counted from the times the browser gives for them.
+let frameAt = 0, rate = 0, counted = 0, countFrom = 0;
+function countFrame(ms) {
+  if (frameAt && ms > frameAt) run.gaps.push(ms - frameAt);
+  frameAt = ms;
+  counted += 1;
+  if (countFrom && ms - countFrom < 500) return;
+  if (countFrom) rate = Math.round(counted * 1000 / (ms - countFrom));
+  [counted, countFrom] = [0, ms];
+}
+// The Android app tells how often the screen is drawn; a browser does not.
+const screenRate = () => (window.AndroidApp ? ` / ${Math.round(AndroidApp.screenRate())} Hz` : "");
+
+function frameFacts(gaps) {
+  if (gaps.length < 100) return "";
+  const sorted = [...gaps].sort((a, b) => a - b), usual = sorted[sorted.length >> 1];
+  const slow = gaps.filter((ms) => ms > usual * 1.5).length;
+  const average = gaps.length * 1000 / gaps.reduce((sum, ms) => sum + ms, 0);
+  return `Average ${average.toFixed(1)} fps${screenRate()}, ${slow} slow frames of ${gaps.length}, longest ${Math.round(sorted[sorted.length - 1])} ms.`;
+}
+
+function step(ms) {
   if (!playing) return;
+  countFrame(ms);
   readClock();
   run.time = songTime(performance.now());
   passNotes(run.time);
@@ -398,7 +422,7 @@ async function begin(fresh) {
   if (starting || playing || !chart) return;
   starting = true;
   document.activeElement?.blur(); // Space is a key now, not the button
-  if (document.fullscreenEnabled && !document.fullscreenElement) {
+  if (!window.AndroidApp && document.fullscreenEnabled && !document.fullscreenElement) {
     document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   }
   try {
@@ -417,6 +441,7 @@ async function begin(fresh) {
   startMusic(fresh ? -2 : Math.max(-2, run.time + set.music / 1000 - 1.5)); // back a little, to find the rhythm
   readClock();
   playing = true;
+  frameAt = countFrom = counted = rate = 0;
   $("menu").hidden = true;
   $("pause").hidden = false;
   requestAnimationFrame(step);
@@ -450,7 +475,7 @@ function reset() {
 }
 
 function finish() {
-  const { counts, total, best, drops, early, late, errors, assisted } = run;
+  const { counts, total, best, drops, early, late, errors, assisted, gaps } = run;
   halt();
   reset();
   const points = counts.reduce((sum, n, i) => sum + n * (JUDGES[i]?.points || 0), 0);
@@ -467,6 +492,7 @@ function finish() {
   const enough = errors.length >= 30;
   $("timing").textContent = enough
     ? `Early ${early}, late ${late}. Your hits are usually ${Math.abs(middle)} ms ${middle < 0 ? "early" : "late"}.` : "";
+  $("frames").textContent = frameFacts(gaps);
   const next = Math.max(-200, Math.min(200, Math.round((set.touch + middle) / 5) * 5));
   $("fix").hidden = !enough || next === set.touch;
   $("fix").textContent = `Set touch offset to ${next} ms`;

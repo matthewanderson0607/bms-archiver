@@ -17,7 +17,7 @@ button[aria-pressed="true"], .primary { background: var(--ink); color: #111; fon
 /* The menu covers the notes; where there is room, the keys below stay in view to try out. */
 #menu { position: fixed; inset: 0 0 auto; height: var(--menu, 100%); max-width: 40rem; margin: 0 auto; padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 1.25rem; overflow-y: auto; background: var(--card); border-radius: 0 0 1.75rem 1.75rem; }
 h1 { margin: 0; font-size: 1.75rem; line-height: 1.1; }
-#artist, #status, #credit, #timing { margin: .25rem 0; color: var(--muted); }
+#artist, #status, #credit, #timing, #frames { margin: .25rem 0; color: var(--muted); }
 #credit { margin-top: 1rem; font-size: .8125rem; }
 #charts, #actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 #charts button { flex: 1 1 auto; }
