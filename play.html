@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play test - BMS Archiver</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e0f13">
+<link rel="stylesheet" href="css/play.css?v=6abb365d">
+<script src="js/common.js?v=5e6f1126" defer></script>
+<script src="js/notes.js?v=ae2f9cbb" defer></script>
+<script src="js/play.js?v=c3aeddc5" defer></script>
+</head>
+<body>
+<canvas id="game" aria-label="Falling notes above, keys to press below"></canvas>
+<button id="pause" type="button" hidden>Pause</button>
+<main id="menu">
+  <header>
+    <h1 id="title">Play test</h1>
+    <p id="artist"></p>
+  </header>
+  <p id="status" role="status">Loading…</p>
+  <section id="results" aria-label="Result" hidden>
+    <p id="rate"></p>
+    <dl id="counts"></dl>
+    <p id="timing"></p>
+    <button id="fix" type="button" hidden></button>
+  </section>
+  <div id="charts" role="group" aria-label="Chart"></div>
+  <div id="actions">
+    <button id="resume" class="primary" type="button" hidden>Resume</button>
+    <button id="play" class="primary" type="button" disabled>Play</button>
+  </div>
+  <div id="settings"></div>
+  <p id="credit"></p>
+</main>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</body>
+</html>

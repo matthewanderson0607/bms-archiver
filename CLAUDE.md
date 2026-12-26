@@ -30,8 +30,8 @@ author allows redistribution.
 - Song IDs are fixed: a hash of the song's chart files. Changing the method breaks existing IDs.
 - `data/charts/SONG_ID.json` holds the notes, positions as exact fractions grouped by measure
   (format in `tools/bms_notes.py`). A chart that cannot be read without guessing gets no page and
-  a `notes` row in `review.csv`. `#RANDOM` always uses branch 1. Only `chart.html` loads these
-  files. A takedown deletes them and sets `chart_view: false` so that scans do not bring them back.
+  a `notes` row in `review.csv`. `#RANDOM` always uses branch 1. Only `chart.html` and `play.html` load
+  these files. A takedown deletes them and sets `chart_view: false` so that scans do not bring them back.
 - `tools/` scripts must be safe to interrupt and run again.
 - The interface, messages and README are in English, with `<html lang="en">`. Titles and
   artists keep their original text.
@@ -67,12 +67,12 @@ Each song in `data/library.json` has `direct_url`, `official_url`, `drive_file_i
   when unknown. A difficulty in the chart's name wins over `difficulty` (`#DIFFICULTY`, 1 to 5).
 - Sorting by title, level or BPM; tapping the active one reverses it.
 - Search pill, a scrolling row of filter chips, and a filter sheet that rises from the bottom.
-- Everything else is black and white. Only `chart.html` draws the key lanes.
+- Everything else is black and white. Only `chart.html` and `play.html` draw the key lanes.
 - `chart.html?id=SONG_ID&chart=N` (N from 1) opens from a chart in the list, with the views
   "Chart" and "Live". The drawing area is dark in both themes and has its own note colors, set
-  in `js/chart.js`. Do not use those colors anywhere else.
-- "Chart" has one fixed layout and size: 36 beats per column, 26 px per beat, the lane and note
-  sizes in `js/chart.js`. It does not adapt to the screen. Each column is its own canvas.
+  in `js/notes.js`. Do not use those colors anywhere else but `play.html`.
+- "Chart" has one fixed layout and size: 36 beats per column, 26 px per beat, the lane
+  sizes in `js/notes.js`, the note sizes in `js/chart.js`. It does not adapt to the screen. Each column is its own canvas.
 - "Live" gives the notes as much height as it can. Title and facts are hidden there, and the
   position bar, music credit and buttons sit at the bottom. On a phone, the drawing area of both
   views goes edge to edge.
@@ -113,7 +113,10 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 
 - `index.html`, `js/app.js`: song list, reads `data/library.json`
 - `chart.html`, `js/chart.js`: chart page, reads one `data/charts/SONG_ID.json`
-- `js/common.js`: shared by both; `about.html`, `css/`, `fonts/`: rest of the website
+- `play.html`, `js/play.js`, `css/play.css`: test of playing a chart by touch on an upright tablet; not linked
+  from the website. Its music is the mixed file, so keys make no sound
+- `js/notes.js`: reads and draws notes, for `chart.html` and `play.html`
+- `js/common.js`: shared by all; `about.html`, `css/`, `fonts/`: rest of the website
 - `tools/scan.py`: packages to `data/library.json`, `data/charts/` and `review.csv`
 - `tools/upload.py`: zips songs, uploads them with rclone and shares the allowed ones
 - `tools/render_audio.py`: mixes the music of songs into `data/audio/` (unless `audio_ok: false`)
