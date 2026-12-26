@@ -708,7 +708,7 @@ function keepRecord(of, each, judging, record) {
 
 const plain = (text) => text.normalize("NFKC").toLowerCase();
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-let rows = [], tab = "", row = null, sort = { by: "level", down: false };
+let rows = [], tab = "", row = null, picked = null, sort = { by: "level", down: false };
 const files = new Map(); // the notes of the songs opened so far
 
 function readLibrary(songs) {
@@ -737,10 +737,7 @@ function visibleRows() {
 
 function showList() {
   const found = visibleRows(), list = $("list"), place = list.scrollTop;
-  for (const button of $("tabs").querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(button.value === tab));
-    button.disabled = !rows.some((one) => one.difficulty === button.value);
-  }
+  showTabs();
   $("found").textContent = !found.length ? "No songs match." : `${found.length} ${found.length === 1 ? "chart" : "charts"}`;
   for (const button of $("sorts").children) {
     const active = button.value === sort.by, name = button.value === "bpm" ? "BPM" : button.value[0].toUpperCase() + button.value.slice(1);
@@ -757,22 +754,55 @@ function showList() {
     button.type = "button";
     button.setAttribute("aria-pressed", String(one === row));
     button.append(element("span", "level", String(each.level ?? "?")), names, element("span", "best", record ? gradeOf(record.points, record.total) : ""));
-    button.addEventListener("click", () => openRow(one));
+    button.addEventListener("click", () => {
+      picked = one.of;
+      openRow(one);
+    });
     item.append(button);
     return item;
   }));
   list.scrollTop = place;
 }
 
+// Three buttons for five difficulties. The first changes between two at each tap; the last
+// opens Insane when held, because the levels of Insane are on a scale of their own.
+const PAIRS = { low: ["normal", "beginner"], hyper: ["hyper"], high: ["another", "insane"] };
+let low = "normal"; // the one of the first pair that was open last
+const hasCharts = (name) => rows.some((one) => one.difficulty === name);
+const capital = (name) => name[0].toUpperCase() + name.slice(1);
+
+function showTabs() {
+  if (PAIRS.low.includes(tab)) low = tab;
+  for (const button of $("tabs").children) {
+    const pair = PAIRS[button.value], open = pair.includes(tab);
+    const name = open ? tab : button.value === "low" ? low : pair[0], other = pair.find((each) => each !== name && hasCharts(each));
+    button.replaceChildren(element("span", "", capital(name)), ...(other ? [element("small", "", capital(other))] : []));
+    button.setAttribute("aria-pressed", String(open));
+    button.setAttribute("aria-label", capital(name) + (!other ? "" : other === "insane" ? ", hold for Insane"
+      : open ? `, tap for ${capital(other)}` : ""));
+    button.disabled = !pair.some(hasCharts);
+  }
+}
+
+function tapTab(which) {
+  const pair = PAIRS[which];
+  if (which === "low") {
+    const other = pair.find((name) => name !== low);
+    openTab((pair.includes(tab) && hasCharts(other)) || !hasCharts(low) ? other : low);
+  } else openTab(hasCharts(pair[0]) ? pair[0] : pair[1]);
+}
+
 function openTab(name) {
-  if (starting || name === tab) return;
+  if (starting || name === tab || !hasCharts(name)) return;
   tab = name;
   $("list").scrollTop = 0;
   showList();
-  // Stay on the same song when it has a chart here.
+  // Stay on the song that was picked by hand when it has a chart here.
   const found = visibleRows();
-  const next = found.find((one) => one.of === row?.of) || found[0];
-  if (next) openRow(next, true);
+  const next = found.find((one) => one.of === picked) || found[0];
+  if (!next) return;
+  picked ||= next.of;
+  openRow(next, true);
 }
 
 async function openRow(one, bring) {
@@ -855,11 +885,40 @@ async function load() {
   try { last = JSON.parse(localStorage.getItem(LAST)); } catch { /* storage is off or empty */ }
   const id = new URLSearchParams(location.search).get("id");
   const first = rows.find((one) => one.of.id === id) || rows.find((one) => last?.id === one.of.id && sameChart(last, one.each));
+  picked = first?.of;
   if (first) await openRow(first, true);
   else openTab(["hyper", ...DIFFICULTIES].find((name) => rows.some((one) => one.difficulty === name)));
 }
 
-for (const button of $("tabs").querySelectorAll("button")) button.addEventListener("click", () => openTab(button.value));
+for (const button of $("tabs").children) button.addEventListener("click", () => tapTab(button.value));
+
+const HOLD = 400; // milliseconds
+{
+  const button = $("tabs").lastElementChild;
+  let timer = 0, held = false;
+  const stop = () => clearTimeout(timer);
+  const open = () => {
+    held = true;
+    stop();
+    openTab("insane");
+  };
+  button.addEventListener("pointerdown", (event) => {
+    held = false;
+    stop();
+    if (!event.button) timer = setTimeout(open, HOLD);
+  });
+  for (const name of ["pointerup", "pointercancel", "pointerleave"]) button.addEventListener(name, stop);
+  // Also from a right click or the menu key; and a long touch must not open the browser's menu.
+  button.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    if (!held) open();
+  });
+  // Letting go after holding is not a tap. This runs before the one for taps.
+  button.addEventListener("click", (event) => {
+    if (held && event.detail) event.stopImmediatePropagation();
+    held = false;
+  }, true);
+}
 $("search").addEventListener("input", showList);
 $("search").addEventListener("keydown", (event) => event.key === "Enter" && event.target.blur()); // puts the keyboard away
 for (const button of $("sorts").children) {
