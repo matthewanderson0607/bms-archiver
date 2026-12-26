@@ -7,10 +7,10 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f0f0f">
-<link rel="stylesheet" href="css/play.css?v=b2148c9d">
+<link rel="stylesheet" href="css/play.css?v=a843882c">
 <script src="js/common.js?v=5e6f1126" defer></script>
 <script src="js/notes.js?v=ae2f9cbb" defer></script>
-<script src="js/play.js?v=587be9a9" defer></script>
+<script src="js/play.js?v=14c77c2d" defer></script>
 </head>
 <body>
 <svg hidden>
@@ -32,7 +32,8 @@
 <main id="menu" class="screen">
   <section id="songs" aria-label="Charts">
     <div class="bar">
-      <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off" enterkeyhint="search"></label>
+      <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search songs" autocomplete="off" enterkeyhint="search"></label>
+      <button id="sort" type="button">Level</button>
       <button class="round options" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
     </div>
     <div id="tabs" role="group" aria-label="Difficulty">
@@ -44,32 +45,22 @@
       <button id="leave-insane" class="round" type="button" aria-label="Back to the other difficulties"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h2>Insane</h2>
     </div>
-    <div class="bar">
-      <p id="found" role="status">Loading…</p>
-      <div id="sorts" role="group" aria-label="Sort">
-        <button type="button" value="title">Title</button>
-        <button type="button" value="level">Level</button>
-        <button type="button" value="bpm">BPM</button>
-      </div>
-    </div>
+    <p id="status" role="status">Loading…</p>
+    <p id="found" role="status" hidden>No songs match.</p>
     <ul id="list"></ul>
   </section>
-  <section id="song" aria-label="Chosen chart" hidden>
-    <div class="head">
-      <div>
-        <h1 id="title"></h1>
-        <p id="artist"></p>
-      </div>
-      <p id="level"></p>
-    </div>
-    <canvas id="wave" aria-hidden="true"></canvas>
-    <dl id="about"></dl>
-    <p id="status" role="status" hidden></p>
-    <div id="quick"></div>
-    <button id="play" class="primary" type="button" disabled>Play</button>
-    <p id="credit"></p>
-  </section>
 </main>
+
+<section id="loading" class="screen" aria-label="Loading" hidden>
+  <div>
+    <p id="loading-level"></p>
+    <h2 id="loading-title"></h2>
+    <p id="loading-artist"></p>
+  </div>
+  <p role="status">Loading…</p>
+  <p id="credit"></p>
+  <button id="cancel" type="button">Cancel</button>
+</section>
 
 <section id="paused" class="screen" aria-label="Paused" hidden>
   <div class="card">

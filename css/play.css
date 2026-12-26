@@ -33,7 +33,7 @@ button:disabled { opacity: .35; cursor: default; }
 .actions button:not(.round) { flex: 1; min-height: 4rem; border-radius: 2rem; font-size: 1.125rem; }
 .actions .round { width: 4rem; min-height: 4rem; border-radius: 2rem; }
 
-/* Songs: the list above, the chosen song below it, within reach of the hands */
+/* Songs: one list, and the chosen chart opens in place */
 #songs { display: flex; flex: 1; flex-direction: column; width: 100%; max-width: 50rem; min-height: 0; margin: 0 auto; padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 0; }
 .bar { display: flex; align-items: center; gap: .75rem; }
 .bar .round { width: 3.25rem; min-height: 3.25rem; background: var(--card); }
@@ -48,14 +48,16 @@ button:disabled { opacity: .35; cursor: default; }
 #tabs .icon { width: 1.125rem; height: 1.125rem; }
 #tabs button[aria-pressed="true"], #tabs button[aria-pressed="true"] b { background: var(--ink); color: #111; }
 #insane { min-height: 4.5rem; margin-top: .75rem; }
-#found { flex: 1; margin-left: .75rem; color: var(--muted); font-size: .875rem; }
-#sorts { display: flex; }
-#sorts button { min-height: 3rem; padding: 0 .75rem; background: none; color: var(--muted); font-size: .875rem; font-weight: 400; }
-#sorts button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-#list { flex: 1; min-height: 0; margin: 0; padding: 0 0 1rem; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+#sort { flex: none; min-width: 6rem; min-height: 3.25rem; padding: 0 1rem; background: var(--card); font-weight: 400; }
+#status, #found { margin: 1rem .75rem 0; color: var(--muted); }
+#list { flex: 1; min-height: 0; margin: 1rem 0 0; padding: 0 0 1rem; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
 #list li { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; }
-#list button { justify-content: flex-start; gap: 1rem; width: 100%; min-height: 4.5rem; padding: .5rem 1rem; border-radius: 1.25rem; background: none; text-align: left; }
-#list button[aria-pressed="true"] { background: var(--control); }
+#list li:has(.details) { border-radius: 1.5rem; background: var(--card); }
+#list li > button { justify-content: flex-start; gap: 1rem; width: 100%; min-height: 4.5rem; padding: .5rem 1rem; border-radius: 1.25rem; background: none; text-align: left; }
+.details { padding: 0 1rem 1rem; }
+.details dl { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding: .25rem 0 1rem 3.5rem; font-size: .9375rem; }
+.details dl div { display: flex; gap: .375rem; }
+.details .primary { width: 100%; }
 #list .names { flex: 1; min-width: 0; }
 #list .names > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #list b { font-size: 1.125rem; font-weight: 600; }
@@ -63,37 +65,17 @@ button:disabled { opacity: .35; cursor: default; }
 #list .level { flex: none; width: 2.5rem; color: var(--level); font-size: 1.5rem; font-variant-numeric: tabular-nums; text-align: center; }
 #list i { margin-left: .5rem; color: var(--muted); font-size: .875rem; font-style: normal; font-weight: 400; }
 #list .best { flex: none; min-width: 2.5rem; text-align: right; }
-#list .start { flex: none; padding: .375rem 1rem; border-radius: 1rem; background: var(--raised); font-size: .875rem; }
 
-#song { flex: none; width: 100%; max-width: 50rem; margin: 0 auto; padding: 1.5rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 2rem 2rem 0 0; background: var(--card); }
-h1 { overflow: hidden; font-size: 1.75rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
-#artist { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.head { display: flex; align-items: center; gap: 1rem; }
-.head > div { flex: 1; min-width: 0; }
-#level { flex: none; max-width: 45%; text-align: right; }
-#level b { display: block; color: var(--level); font-size: 1.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-#level span { display: block; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+
 .beginner { --level: var(--beginner); } .normal { --level: var(--normal); } .hyper { --level: var(--hyper); }
 .another { --level: var(--another); } .insane { --level: var(--insane); }
-#wave { display: block; width: 100%; height: 2.5rem; margin-top: 1.25rem; color: var(--raised); }
-#about { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: 1rem; }
-#about div { display: flex; gap: .375rem; }
-#about dt { color: var(--muted); }
-#about dd { font-weight: 600; font-variant-numeric: tabular-nums; }
-#status { margin-top: .75rem; color: var(--muted); }
-#quick { margin: .5rem 0 .75rem; }
-#play { width: 100%; min-height: 4rem; border-radius: 2rem; font-size: 1.125rem; }
-#credit { min-height: 1.125rem; margin-top: .5rem; color: var(--muted); font-size: .8125rem; line-height: 1.4; text-align: center; }
-@media (orientation: landscape) and (min-width: 48rem) {
-  #menu { flex-direction: row; }
-  #songs { max-width: none; }
-  #song { width: 45%; max-width: 32rem; margin: 0; overflow-y: auto; border-radius: 2rem 0 0 2rem; }
-}
-@media (max-height: 45rem) and (orientation: portrait) {
-  #wave, #about, #quick .setting > div:first-child small { display: none; }
-  #song { padding-top: 1rem; }
-  #play { min-height: 3.25rem; }
-}
+
+/* Waiting for the music */
+#loading { align-items: center; justify-content: center; gap: 2.5rem; padding: 2rem; text-align: center; }
+#loading h2 { margin: .25rem 0; font-size: 2.25rem; line-height: 1.15; }
+#loading p { color: var(--muted); }
+#loading #loading-level { color: var(--level); font-weight: 600; }
+#credit { font-size: .875rem; }
 
 /* Settings: where there is room, the keys below stay in view to try out */
 #options { height: var(--panel, 100%); bottom: auto; border-radius: 0 0 2rem 2rem; background: var(--card); overflow: hidden; }
