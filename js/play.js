@@ -2,7 +2,6 @@
 
 // A test of playing on a tablet held upright: notes fall above, the keys are below.
 // The music is one mixed file, so a key makes no sound of its own.
-const DEFAULT_SONG = "f05634dc87d146c2";
 const JUDGES = [
   { name: "Perfect", points: 2, color: COLORS.white },
   { name: "Great", points: 1, color: COLORS.yellow },
@@ -113,7 +112,10 @@ function show(name) {
   screen = name;
   for (const node of document.querySelectorAll(".screen")) node.hidden = node.id !== name;
   $("tools").hidden = name !== "";
-  if (name === "menu") drawWave();
+  if (name === "menu" && chart) {
+    showCharts(); // there may be a new best, or another way of judging
+    drawWave();
+  }
   draw();
 }
 
@@ -388,7 +390,7 @@ for (const name of ["pointerup", "pointercancel"]) {
 }
 // No long-press menu, scrolling or zoom on the keys.
 canvas.addEventListener("touchstart", (event) => event.cancelable && event.preventDefault(), { passive: false });
-addEventListener("contextmenu", (event) => event.preventDefault());
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 addEventListener("keydown", (event) => {
   if (event.code === "Escape") return goBack();
   if (playing && (event.code === "ArrowUp" || event.code === "ArrowDown")) {
@@ -580,17 +582,21 @@ async function begin(fresh) {
   if (!window.AndroidApp && document.fullscreenEnabled && !document.fullscreenElement) {
     document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
   }
+  const wanted = song;
+  $("play").textContent = "Loading…";
   try {
     await audio.resume();
+    await loadMusic();
   } catch (error) {
     console.error(error);
-    $("status").textContent = "The sound could not start. Press Play again.";
-    $("status").hidden = false;
+    say("The sound could not start. Press Play again.");
     show("menu");
     return;
   } finally {
     starting = false;
+    $("play").textContent = "Play";
   }
+  if (song !== wanted) return; // another song was chosen meanwhile
   if (document.hidden) return;
   if (fresh) run = newRun();
   run.held.fill(null);
@@ -600,6 +606,26 @@ async function begin(fresh) {
   frameAt = countFrom = counted = rate = 0;
   show("");
   requestAnimationFrame(step);
+}
+
+// Only the music of the song being played is kept: ready to play, it is large.
+let musicOf = null;
+async function loadMusic() {
+  if (musicOf === song.id) return;
+  const { id } = song;
+  buffer = musicOf = null;
+  if (saved.audio) {
+    try {
+      const response = await fetch(`data/audio/${id}.mp3`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      buffer = await audio.decodeAudioData(await response.arrayBuffer());
+    } catch (error) {
+      console.error(error);
+      say("The music could not be loaded. The chart plays without it.");
+      return;
+    }
+  }
+  musicOf = id;
 }
 
 function halt() {
@@ -628,10 +654,15 @@ function finish() {
   run = null;
   const part = points / Math.max(total * 2, 1);
   $("played").textContent = `${titleOf(song)} · ${chartLabel(saved, song).name} ${saved.level ?? "?"}`;
-  $("grade").textContent = GRADES[Math.floor(part * 9 + 1e-9)] || "AAA";
+  $("grade").textContent = gradeOf(points, total);
   $("rate").textContent = `${(100 * part).toFixed(1)}%`;
   $("how").textContent = [`EX score ${points} / ${total * 2}`, judging === "lr2" ? "LR2 judging" : "Touch judging", assisted]
     .filter(Boolean).join(" · ");
+  const full = !counts[BAD] && !counts[MISS] && !drops;
+  const best_ = assisted ? null : recordOf(song, saved, judging);
+  const better = !assisted && points > (best_?.points ?? -1);
+  if (!assisted) keepRecord(song, saved, judging, { points: Math.max(points, best_?.points || 0), total, combo: Math.max(best, best_?.combo || 0), full: full || !!best_?.full });
+  $("record").textContent = [full && "Full combo", better && "New best"].filter(Boolean).join(" · ");
   const names = [...JUDGES, { name: "Miss", color: COLORS.dim }];
   $("counts").replaceChildren(...pairs(names.map((j, i) => [j.name, counts[i]])).map((row, i) => {
     const bar = element("i");
@@ -658,7 +689,117 @@ function finish() {
   $("results").querySelector(".page").scrollTop = 0;
 }
 
+const gradeOf = (points, total) => GRADES[Math.floor(points / Math.max(total * 2, 1) * 9 + 1e-9)] || "AAA";
+
+/* Best results, kept in this browser for each way of judging */
+
+const RECORDS = "bms-play-records", LAST = "bms-play-last";
+let records = {};
+try { records = JSON.parse(localStorage.getItem(RECORDS)) || {}; } catch { /* storage is off or empty */ }
+const recordKey = (of, each, judging) => [of.id, each.title, each.subtitle, judging].join("|");
+const recordOf = (of, each, judging = set.judge) => records[recordKey(of, each, judging)];
+function keepRecord(of, each, judging, record) {
+  records[recordKey(of, each, judging)] = record;
+  try { localStorage.setItem(RECORDS, JSON.stringify(records)); } catch { /* not kept */ }
+}
+
+/* Choosing a song */
+
+const playable = (of) => of.charts.map((each, i) => ({ each, i }))
+  .filter(({ each }) => each.notes && (each.keys === 7 || each.keys === 5))
+  .sort((a, b) => (a.each.level ?? 99) - (b.each.level ?? 99));
+const plain = (text) => text.normalize("NFKC").toLowerCase();
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+let songs = [], sort = { by: "title", down: false };
+const files = new Map(); // the notes of the songs opened so far
+
+function say(text) {
+  $("status").textContent = text;
+  $("status").hidden = !text;
+}
+
+function showList() {
+  const words = plain($("search").value).split(/\s+/).filter(Boolean);
+  const value = { title: () => 0, level: (s) => s.top, bpm: (s) => s.bpmMax ?? 0 }[sort.by];
+  const byTitle = (a, b) => collator.compare(titleOf(a), titleOf(b));
+  const found = songs.filter((s) => words.every((word) => s.text.includes(word)))
+    .sort((a, b) => ((value(a) - value(b)) || (sort.by === "title" ? byTitle(a, b) : 0)) * (sort.down ? -1 : 1) || byTitle(a, b));
+  $("found").textContent = !found.length ? "No songs match." : `${found.length} ${found.length === 1 ? "song" : "songs"}`;
+  for (const button of $("sorts").children) {
+    const active = button.value === sort.by, name = button.value === "bpm" ? "BPM" : button.value[0].toUpperCase() + button.value.slice(1);
+    button.textContent = active ? `${name} ${sort.down ? "↓" : "↑"}` : name;
+    button.setAttribute("aria-label", active ? `${name}, ${sort.down ? "descending" : "ascending"}` : name);
+    button.setAttribute("aria-pressed", String(active));
+  }
+  $("list").replaceChildren(...found.map((each) => {
+    const row = element("li"), button = element("button"), names = element("span", "names"), levels = element("span", "levels");
+    names.append(original("b", "", titleOf(each)),
+      original("small", "", `${each.artist || "Unknown artist"} · ${formatRange(each.bpmMin, each.bpmMax)} BPM`));
+    levels.append(...playable(each).map(({ each: c }) => element("span", chartLabel(c, each).difficulty, String(c.level ?? "?"))));
+    button.type = "button";
+    button.value = each.id;
+    button.setAttribute("aria-pressed", String(each.id === song?.id));
+    button.append(names, levels);
+    button.addEventListener("click", () => openSong(each.id));
+    row.append(button);
+    return row;
+  }));
+}
+
+let opening = null;
+async function openSong(id, number) {
+  if (starting || (id === song?.id && !number)) return;
+  opening = id;
+  if (!files.has(id)) {
+    try {
+      const response = await fetch(`data/charts/${id}.json`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      files.set(id, await response.json());
+    } catch (error) {
+      console.error(error);
+      if (opening !== id) return;
+      $("song").hidden = false;
+      return say("The notes of this song could not be loaded.");
+    }
+  }
+  if (opening !== id || playing) return; // another one was tapped meanwhile
+  const level = saved?.level ?? 0, was = saved && chartLabel(saved, song).difficulty;
+  song = files.get(id);
+  say("");
+  for (const button of $("list").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.value === id));
+  $("title").replaceWith(Object.assign(original("h1", "", titleOf(song)), { id: "title" }));
+  $("artist").replaceChildren(original("span", "", song.artist || "Unknown artist"), (song.events || []).map((name) => ` · ${name}`).join(""));
+  $("song").hidden = false;
+  // Stay on the same difficulty as in the song before, or else on the nearest level.
+  const charts = playable(song);
+  const first = charts.find(({ i }) => i === number - 1)
+    || (was && charts.find(({ each }) => chartLabel(each, song).difficulty === was))
+    || [...charts].sort((a, b) => Math.abs((a.each.level ?? 99) - level) - Math.abs((b.each.level ?? 99) - level))[0];
+  choose(first.i);
+}
+
+function showCharts() {
+  const chosen = song.charts.indexOf(saved), focused = $("charts").contains(document.activeElement);
+  $("charts").replaceChildren(...playable(song).map(({ each, i }) => {
+    const { name, difficulty } = chartLabel(each, song), record = recordOf(song, each);
+    const button = element("button", difficulty);
+    button.append(element("b", "", String(each.level ?? "?")), original("span", "", name),
+      element("small", "", record ? gradeOf(record.points, record.total) : "–"));
+    button.type = "button";
+    button.setAttribute("aria-label", `${name}, level ${each.level ?? "unknown"}, ${record ? `best ${gradeOf(record.points, record.total)}` : "not played"}`);
+    button.setAttribute("aria-pressed", String(i === chosen));
+    button.addEventListener("click", () => choose(i));
+    return button;
+  }));
+  if (focused) $("charts").querySelector('[aria-pressed="true"]').focus();
+  const record = recordOf(song, saved);
+  $("about").replaceChildren(...pairs([["Notes", saved.notes], ["BPM", formatRange(saved.bpmMin, saved.bpmMax)], ["Length", clock(chart.last)],
+    ["Best", record ? `${(50 * record.points / record.total).toFixed(1)}%${record.full ? " · Full combo" : ""}` : "Not played"]]));
+  $("credit").textContent = saved.audio ? `Music: ${song.credit || song.artist || "Unknown artist"}` : "No music for this song";
+}
+
 function choose(index) {
+  if (starting) return;
   saved = song.charts[index];
   chart = decode(saved);
   lanes = lanesFor(saved.keys);
@@ -670,61 +811,51 @@ function choose(index) {
     amounts.set(bpm, (amounts.get(bpm) || 0) + 1);
   }
   mainBpm = [...amounts].sort((a, b) => b[1] - a[1])[0][0];
-  for (const button of $("charts").children) button.setAttribute("aria-pressed", String(Number(button.value) === index));
   run = null;
+  try { localStorage.setItem(LAST, JSON.stringify([song.id, index + 1])); } catch { /* not kept */ }
+  $("play").disabled = false;
+  showCharts();
   layOut();
   drawWave();
 }
 
 async function load() {
-  const query = new URLSearchParams(location.search);
-  const id = query.get("id") || DEFAULT_SONG;
-  if (!/^[\w-]+$/.test(id)) { $("status").textContent = "This link does not name a song."; return; }
-  try {
-    const response = await fetch(`data/charts/${id}.json`);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    song = await response.json();
-  } catch (error) {
-    console.error(error);
-    return offerRetry("The chart could not be loaded.", load);
-  }
-  const usable = song.charts.map((c, i) => [c, i]).filter(([c]) => c.notes && (c.keys === 7 || c.keys === 5))
-    .sort(([a], [b]) => (a.level ?? 99) - (b.level ?? 99));
-  if (!usable.length) { $("status").textContent = "This test needs a chart with 5 or 7 keys."; return; }
-  $("title").replaceWith(Object.assign(original("h1", "", titleOf(song)), { id: "title" }));
-  $("artist").textContent = song.artist || "Unknown artist";
-  $("charts").replaceChildren(...usable.map(([each, i]) => {
-    const { name, difficulty } = chartLabel(each, song);
-    const button = element("button", difficulty);
-    button.append(element("b", "", String(each.level ?? "?")), original("span", "", name), element("small", "", `${each.notes} notes`));
-    button.type = "button";
-    button.value = i;
-    button.addEventListener("click", () => choose(i));
-    return button;
-  }));
-  const wanted = Number(query.get("chart")) - 1;
-  const first = usable.find(([, i]) => i === wanted) || usable.find(([c]) => c.difficulty === 3) || usable[0];
-  choose(first[1]);
-
-  $("status").textContent = "Loading the music…";
-  document.fonts.load('700 17px "Google Sans"').then(layOut, () => {}); // the keys are drawn with it
-  audio = new AudioContext({ latencyHint: "interactive" });
+  audio ||= new AudioContext({ latencyHint: "interactive" });
   // A call or another app may take the sound away.
-  audio.addEventListener("statechange", () => audio.state !== "running" && pause());
+  audio.onstatechange = () => audio.state !== "running" && pause();
+  document.fonts.load('700 17px "Google Sans"').then(layOut, () => {}); // the keys are drawn with it
   try {
-    if (!usable.some(([c]) => c.audio)) throw new Error("no music");
-    const response = await fetch(`data/audio/${id}.mp3`);
+    const response = await fetch("data/library.json");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    buffer = await audio.decodeAudioData(await response.arrayBuffer());
-    $("status").hidden = true;
-    $("credit").replaceChildren("Music: ", original("span", "", song.credit || song.artist || "Unknown artist"));
+    songs = (await response.json()).songs.filter((each) => playable(each).length);
   } catch (error) {
     console.error(error);
-    $("status").textContent = "The music could not be loaded. The chart plays without it.";
+    $("found").textContent = "The songs could not be loaded. Open this page again to retry.";
+    return;
   }
-  $("play").disabled = false;
+  for (const each of songs) {
+    each.top = Math.max(...playable(each).map(({ each: c }) => c.level ?? 0)); // the hardest chart sorts the song
+    each.text = plain([titleOf(each), each.subtitle, each.artist, each.genre, ...(each.events || [])].filter(Boolean).join("\n"));
+  }
+  showList();
+  if (!songs.length) { $("found").textContent = "There are no songs with 5 or 7 keys."; return; }
+  const query = new URLSearchParams(location.search);
+  let last = [];
+  try { last = JSON.parse(localStorage.getItem(LAST)) || []; } catch { /* storage is off or empty */ }
+  const [id, number] = [[query.get("id"), Number(query.get("chart"))], last].find(([id_]) => songs.some((s) => s.id === id_))
+    || [$("list").querySelector("button").value];
+  await openSong(id, number);
+  $("list").querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
+$("search").addEventListener("input", showList);
+$("search").addEventListener("keydown", (event) => event.key === "Enter" && event.target.blur()); // puts the keyboard away
+for (const button of $("sorts").children) {
+  button.addEventListener("click", () => {
+    sort = { by: button.value, down: button.value === sort.by && !sort.down };
+    showList();
+  });
+}
 $("play").addEventListener("click", () => begin(true));
 $("resume").addEventListener("click", () => begin(false));
 $("done").addEventListener("click", goBack);

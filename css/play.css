@@ -33,22 +33,64 @@ button:disabled { opacity: .35; cursor: default; }
 .actions button:not(.round) { flex: 1; min-height: 4rem; border-radius: 2rem; font-size: 1.125rem; }
 .actions .round { width: 4rem; min-height: 4rem; border-radius: 2rem; }
 
-/* Songs: the bars are the density of the chosen chart */
-#wave { display: block; width: 100%; height: 3.5rem; margin-top: 1.5rem; color: var(--muted); }
-h1 { font-size: 2rem; line-height: 1.1; }
-#artist { margin-top: .25rem; color: var(--muted); font-size: 1.125rem; }
-#status { margin-top: 1rem; color: var(--muted); }
-#charts { display: grid; gap: .5rem; margin-top: 1rem; }
-#charts button { justify-content: flex-start; gap: 1rem; min-height: 4.25rem; padding: 0 1.25rem; border-radius: 1.25rem; background: var(--card); text-align: left; }
-#charts b { width: 2rem; color: var(--level, var(--muted)); font-size: 1.5rem; font-variant-numeric: tabular-nums; line-height: 1; }
-#charts small { margin-left: auto; color: var(--muted); font-size: .9375rem; font-weight: 400; }
+/* Songs: the list above, the chosen song below it, within reach of the hands */
+#songs { display: flex; flex: 1; flex-direction: column; width: 100%; max-width: 50rem; min-height: 0; margin: 0 auto; padding: calc(1.25rem + env(safe-area-inset-top)) 1.25rem 0; }
+.bar { display: flex; align-items: center; gap: .75rem; }
+.bar .round { width: 3.25rem; min-height: 3.25rem; background: var(--card); }
+.search { display: flex; flex: 1; align-items: center; gap: .75rem; min-width: 0; height: 3.25rem; padding: 0 1.25rem; border-radius: 1.625rem; background: var(--card); color: var(--muted); }
+.search:focus-within { background: var(--control); }
+#search { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; -webkit-user-select: text; user-select: text; }
+#search::placeholder { color: var(--muted); opacity: 1; }
+#found { flex: 1; margin-left: .75rem; color: var(--muted); font-size: .875rem; }
+#sorts { display: flex; }
+#sorts button { min-height: 3rem; padding: 0 .75rem; background: none; color: var(--muted); font-size: .875rem; font-weight: 400; }
+#sorts button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+#list { flex: 1; min-height: 0; margin: 0; padding: 0 0 1rem; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+#list li { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; }
+#list button { justify-content: flex-start; gap: 1rem; width: 100%; min-height: 4.5rem; padding: .5rem 1rem; border-radius: 1.25rem; background: none; text-align: left; }
+#list button[aria-pressed="true"] { background: var(--control); }
+#list .names { flex: 1; min-width: 0; }
+#list .names > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list b { font-size: 1.125rem; font-weight: 600; }
+#list small { color: var(--muted); font-size: .875rem; font-weight: 400; }
+#list .levels { display: flex; flex: none; gap: .25rem; font-variant-numeric: tabular-nums; }
+#list .levels span { min-width: 1.75rem; color: var(--level, var(--muted)); text-align: center; }
+
+#song { flex: none; width: 100%; max-width: 50rem; margin: 0 auto; padding: 1.5rem 1.5rem calc(1.25rem + env(safe-area-inset-bottom)); border-radius: 2rem 2rem 0 0; background: var(--card); }
+h1 { overflow: hidden; font-size: 1.75rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+#artist { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+#charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem; margin-top: 1.25rem; }
+#charts button { flex-direction: column; gap: 0; min-width: 0; min-height: 5.5rem; padding: .625rem .25rem; border-radius: 1.25rem; }
+#charts button > * { max-width: 100%; overflow: hidden; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+#charts b { color: var(--level, var(--ink)); font-size: 1.625rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#charts span { font-size: .8125rem; }
+#charts small { color: var(--muted); font-size: .8125rem; font-weight: 400; }
 #charts button[aria-pressed="true"] { background: var(--ink); color: #111; }
 #charts button[aria-pressed="true"] b { color: #111; }
 #charts button[aria-pressed="true"] small { color: #555; }
 .beginner { --level: var(--beginner); } .normal { --level: var(--normal); } .hyper { --level: var(--hyper); }
 .another { --level: var(--another); } .insane { --level: var(--insane); }
-#credit { margin-top: 1rem; color: var(--muted); font-size: .8125rem; }
-#quick { margin-bottom: .75rem; }
+#wave { display: block; width: 100%; height: 2.5rem; margin-top: 1.25rem; color: var(--raised); }
+#about { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-top: 1rem; }
+#about div { display: flex; gap: .375rem; }
+#about dt { color: var(--muted); }
+#about dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+#status { margin-top: .75rem; color: var(--muted); }
+#quick { margin: .5rem 0 .75rem; }
+#play { width: 100%; min-height: 4rem; border-radius: 2rem; font-size: 1.125rem; }
+#credit { min-height: 1.125rem; margin-top: .5rem; color: var(--muted); font-size: .8125rem; line-height: 1.4; text-align: center; }
+@media (orientation: landscape) and (min-width: 48rem) {
+  #menu { flex-direction: row; }
+  #songs { max-width: none; }
+  #song { width: 45%; max-width: 32rem; margin: 0; overflow-y: auto; border-radius: 2rem 0 0 2rem; }
+}
+@media (max-height: 45rem) and (orientation: portrait) {
+  #wave, #about, #quick .setting > div:first-child small { display: none; }
+  #song { padding-top: 1rem; }
+  #charts { display: flex; margin-top: .75rem; overflow-x: auto; }
+  #charts button { flex: 1 0 5rem; min-height: 4.75rem; }
+  #play { min-height: 3.25rem; }
+}
 
 /* Settings: where there is room, the keys below stay in view to try out */
 #options { height: var(--panel, 100%); bottom: auto; border-radius: 0 0 2rem 2rem; background: var(--card); overflow: hidden; }
@@ -80,6 +122,7 @@ h1 { font-size: 2rem; line-height: 1.1; }
 #grade { margin-top: 1rem; font-size: 5rem; font-weight: 700; line-height: 1; }
 #rate { margin-top: .5rem; font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
 #how, #timing, #frames { color: var(--muted); }
+#record { font-weight: 600; }
 #counts { display: grid; gap: .625rem; margin-top: 1.75rem; }
 #counts div { display: grid; grid-template-columns: 5rem 1fr 3.5rem; align-items: center; gap: .75rem; }
 #counts i { height: .375rem; border-radius: .1875rem; background: var(--control); overflow: hidden; }

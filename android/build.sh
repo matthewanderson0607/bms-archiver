@@ -1,11 +1,10 @@
 #!/bin/sh
-# Build the Android test app from play.html and the files it uses, with Ubuntu's own packages:
+# Build the Android test app from play.html and the songs in data/, with Ubuntu's own packages:
 #   apt-get install aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res
 # The key is made on the first run and never committed. A later version installs over an
 # earlier one only when it is signed with the same key.
 set -eu
 cd "$(dirname "$0")/.."
-SONG=f05634dc87d146c2
 KEY=${KEY:-android/build/test.keystore}
 APK=android/build/bms-play-test.apk
 API=/usr/lib/android-sdk/platforms/android-23/android.jar
@@ -18,8 +17,9 @@ cp play.html "$WORK/assets/"
 cp js/common.js js/notes.js js/play.js "$WORK/assets/js/"
 cp css/play.css "$WORK/assets/css/"
 cp fonts/google-sans-latin-wght-normal.woff2 fonts/OFL.txt "$WORK/assets/fonts/"
-cp "data/charts/$SONG.json" "$WORK/assets/data/charts/"
-cp "data/audio/$SONG.mp3" "$WORK/assets/data/audio/"
+cp data/library.json "$WORK/assets/data/"
+cp data/charts/*.json "$WORK/assets/data/charts/"
+cp data/audio/*.mp3 "$WORK/assets/data/audio/"
 
 javac -nowarn -source 8 -target 8 -bootclasspath "$API" -d "$WORK/classes" android/src/org/bmsarchiver/play/*.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$WORK/dex/classes.dex" "$WORK/classes"

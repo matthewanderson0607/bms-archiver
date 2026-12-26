@@ -7,14 +7,14 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0f0f0f">
-<link rel="stylesheet" href="css/play.css?v=44645b10">
+<link rel="stylesheet" href="css/play.css?v=1aa537d4">
 <script src="js/common.js?v=5e6f1126" defer></script>
 <script src="js/notes.js?v=ae2f9cbb" defer></script>
-<script src="js/play.js?v=5dd2052d" defer></script>
+<script src="js/play.js?v=fdfd0f2a" defer></script>
 </head>
 <body>
 <svg hidden>
-  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
@@ -28,23 +28,32 @@
 </div>
 
 <main id="menu" class="screen">
-  <div class="page">
-    <header>
-      <h1 id="title">Play test</h1>
-      <p id="artist"></p>
-      <canvas id="wave" aria-hidden="true"></canvas>
-    </header>
-    <p id="status" role="status">Loading…</p>
-    <div id="charts" role="group" aria-label="Chart"></div>
-    <p id="credit"></p>
-  </div>
-  <footer>
-    <div id="quick"></div>
-    <div class="actions">
-      <button id="play" class="primary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+  <section id="songs" aria-label="Songs">
+    <div class="bar">
+      <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search songs" aria-label="Search songs" autocomplete="off" enterkeyhint="search"></label>
       <button class="round options" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
     </div>
-  </footer>
+    <div class="bar">
+      <p id="found" role="status">Loading…</p>
+      <div id="sorts" role="group" aria-label="Sort">
+        <button type="button" value="title">Title</button>
+        <button type="button" value="level">Level</button>
+        <button type="button" value="bpm">BPM</button>
+      </div>
+    </div>
+    <ul id="list"></ul>
+  </section>
+  <section id="song" aria-label="Chosen song" hidden>
+    <h1 id="title"></h1>
+    <p id="artist"></p>
+    <div id="charts" role="group" aria-label="Chart"></div>
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <dl id="about"></dl>
+    <p id="status" role="status" hidden></p>
+    <div id="quick"></div>
+    <button id="play" class="primary" type="button" disabled>Play</button>
+    <p id="credit"></p>
+  </section>
 </main>
 
 <section id="paused" class="screen" aria-label="Paused" hidden>
@@ -53,7 +62,7 @@
     <button id="resume" class="primary" type="button">Resume</button>
     <button class="again" type="button">Start over</button>
     <button class="options" type="button">Settings</button>
-    <button class="leave" type="button">Choose a chart</button>
+    <button class="leave" type="button">Choose a song</button>
   </div>
 </section>
 
@@ -63,6 +72,7 @@
     <p id="grade"></p>
     <p id="rate"></p>
     <p id="how"></p>
+    <p id="record"></p>
     <dl id="counts"></dl>
     <dl id="facts"></dl>
     <div id="advice">
@@ -74,7 +84,7 @@
   <footer>
     <div class="actions">
       <button class="again primary" type="button">Play again</button>
-      <button class="leave" type="button">Choose a chart</button>
+      <button class="leave" type="button">Choose a song</button>
     </div>
   </footer>
 </section>

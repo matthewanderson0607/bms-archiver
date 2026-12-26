@@ -116,7 +116,7 @@ python3 -m http.server 8000 --bind 127.0.0.1  # website at http://localhost:8000
 - `play.html`, `js/play.js`, `css/play.css`: test of playing a chart by touch on an upright tablet; not linked
   from the website. Its music is the mixed file, so keys make no sound.
   It is flat like the website: no gradients, glow, shadows or 3D keys
-- `android/`: wraps `play.html` and Luminaria in a test app; `android/build.sh` writes the APK to
+- `android/`: wraps `play.html` and the songs in `data/` in a test app; `android/build.sh` writes the APK to
   `android/build/`, which Git ignores. Never commit the APK or its key
 - `js/notes.js`: reads and draws notes, for `chart.html` and `play.html`
 - `js/common.js`: shared by all; `about.html`, `css/`, `fonts/`: rest of the website
