@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play test - BMS Archiver</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f0f0f">
+<link rel="stylesheet" href="css/play.css?v=a843882c">
+<script src="js/common.js?v=5e6f1126" defer></script>
+<script src="js/notes.js?v=ae2f9cbb" defer></script>
+<script src="js/play.js?v=14c77c2d" defer></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12M16 6v12"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></symbol>
+</svg>
+<canvas id="game" aria-label="Falling notes above, keys to press below"></canvas>
+<div id="tools" hidden>
+  <button id="slower" class="round" type="button" aria-label="Slower notes"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+  <button id="faster" class="round" type="button" aria-label="Faster notes"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <button id="pause" class="round" type="button" aria-label="Pause"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+</div>
+
+<main id="menu" class="screen">
+  <section id="songs" aria-label="Charts">
+    <div class="bar">
+      <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search songs" autocomplete="off" enterkeyhint="search"></label>
+      <button id="sort" type="button">Level</button>
+      <button class="round options" type="button" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </div>
+    <div id="tabs" role="group" aria-label="Difficulty">
+      <button type="button" value="low">Normal</button>
+      <button type="button" value="hyper">Hyper</button>
+      <button type="button" value="another">Another</button>
+    </div>
+    <div id="insane" class="bar" hidden>
+      <button id="leave-insane" class="round" type="button" aria-label="Back to the other difficulties"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <h2>Insane</h2>
+    </div>
+    <p id="status" role="status">Loading…</p>
+    <p id="found" role="status" hidden>No songs match.</p>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<section id="loading" class="screen" aria-label="Loading" hidden>
+  <div>
+    <p id="loading-level"></p>
+    <h2 id="loading-title"></h2>
+    <p id="loading-artist"></p>
+  </div>
+  <p role="status">Loading…</p>
+  <p id="credit"></p>
+  <button id="cancel" type="button">Cancel</button>
+</section>
+
+<section id="paused" class="screen" aria-label="Paused" hidden>
+  <div class="card">
+    <h2>Paused</h2>
+    <button id="resume" class="primary" type="button">Resume</button>
+    <button class="again" type="button">Start over</button>
+    <button class="options" type="button">Settings</button>
+    <button class="leave" type="button">Choose a song</button>
+  </div>
+</section>
+
+<section id="results" class="screen" aria-label="Result" hidden>
+  <div class="page">
+    <p id="played"></p>
+    <p id="grade"></p>
+    <p id="rate"></p>
+    <p id="how"></p>
+    <p id="record"></p>
+    <dl id="counts"></dl>
+    <dl id="facts"></dl>
+    <div id="advice">
+      <p id="timing"></p>
+      <button id="fix" type="button" hidden></button>
+    </div>
+    <p id="frames"></p>
+  </div>
+  <footer>
+    <div class="actions">
+      <button class="again primary" type="button">Play again</button>
+      <button class="leave" type="button">Choose a song</button>
+    </div>
+  </footer>
+</section>
+
+<section id="options" class="screen" aria-label="Settings" hidden>
+  <header>
+    <h2>Settings</h2>
+    <button id="done" class="primary" type="button">Done</button>
+  </header>
+  <p id="later" hidden>Judging, auto scratch and autoplay change when you start over.</p>
+  <div id="settings"></div>
+</section>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</body>
+</html>

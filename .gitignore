@@ -9,6 +9,8 @@ client_secret*.json
 service_account*.json
 *.pem
 *.key
+*.keystore
+*.jks
 .env
 .env.*
 
@@ -41,6 +43,10 @@ service_account*.json
 *.wmv
 *.avi
 *.mpg
+
+# Android app
+/android/build/
+*.apk
 
 __pycache__/
 *.pyc
